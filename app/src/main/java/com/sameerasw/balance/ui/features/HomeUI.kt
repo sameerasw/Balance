@@ -173,7 +173,7 @@ fun HomeScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset),
         ) {
             // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
-            item(key = "header") {
+            item(key = "header", contentType = "header") {
                 PullTitleHeader(
                     title = FormatUtil.formatAmount(balanceCents),
                     caption = stringResource(R.string.home_header_caption),
@@ -181,7 +181,8 @@ fun HomeScreen(
                     modifier = Modifier.padding(top = BLOCK_GAP),
                 )
             }
-            items(entries.asReversed(), key = { it.key }) { entry ->
+            // Content types let the list recycle a bubble for a bubble, a chip for a chip, as it scrolls.
+            items(entries.asReversed(), key = { it.key }, contentType = { it::class }) { entry ->
                 Box(modifier = Modifier.padding(top = entry.topGap)) {
                     when (entry) {
                         is ChatEntry.Empty ->
@@ -447,6 +448,15 @@ fun TransactionBubble(
         if (isDeposit) TransactionAvatar(category)
         if (!isDeposit && showTime) TransactionTime(transaction.timestamp)
 
+        // Only the bubble morphing into or out of the sheet needs per-digit shared text; every other
+        // bubble draws its amount as one plain Text, which is far cheaper while scrolling.
+        val isInSheet =
+            sheetTransition != null &&
+                (
+                    sheetTransition.currentState?.transactionId == transaction.id ||
+                        sheetTransition.targetState?.transactionId == transaction.id
+                )
+        val amountStyle = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded)
         val bubbleSurface: @Composable (Modifier) -> Unit = { surfaceModifier ->
             Surface(
                 shape = shape,
@@ -484,15 +494,24 @@ fun TransactionBubble(
                             maxLines = 1,
                         )
                     }
-                    // Digits are shared with the sheet, so they travel into its amount when this opens.
-                    SharedAmount(
-                        keyPrefix = sharedKeyPrefix(transaction.id),
-                        sign = if (isDeposit) "+" else "−",
-                        digits = FormatUtil.formatAmount(transaction.amountCents),
-                        signColor = amountColor,
-                        digitsColor = amountColor,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded),
-                    )
+                    if (isInSheet) {
+                        // Digits are shared with the sheet, so they travel into its amount.
+                        SharedAmount(
+                            keyPrefix = sharedKeyPrefix(transaction.id),
+                            sign = if (isDeposit) "+" else "−",
+                            digits = FormatUtil.formatAmount(transaction.amountCents),
+                            signColor = amountColor,
+                            digitsColor = amountColor,
+                            style = amountStyle,
+                        )
+                    } else {
+                        Text(
+                            text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(transaction.amountCents),
+                            style = amountStyle,
+                            color = amountColor,
+                            maxLines = 1,
+                        )
+                    }
                     if (transaction.note.isNotBlank() && !usesNoteAsTitle) {
                         Text(
                             text = transaction.note,
@@ -511,9 +530,6 @@ fun TransactionBubble(
             Box(modifier = Modifier.weight(1f, fill = false)) {
                 // While this bubble is open in the sheet it is hidden here, so its surface can morph
                 // into the sheet; an invisible copy keeps its place so the list doesn't shift.
-                val isInSheet =
-                    sheetTransition.currentState?.transactionId == transaction.id ||
-                        sheetTransition.targetState?.transactionId == transaction.id
                 if (isInSheet) {
                     CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides null) {
                         bubbleSurface(Modifier.alpha(0f))
