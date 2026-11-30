@@ -38,7 +38,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -68,6 +67,7 @@ import com.sameerasw.balance.ui.core.sheets.BalanceBottomSheet
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
+import com.sameerasw.balance.utils.rememberKeyboardVisible
 import kotlinx.coroutines.launch
 
 @Composable
@@ -92,12 +92,11 @@ fun AddTransactionSheet(
     val typeCategories = categories.filter { it.type == type }
     val selectedCategoryId = pickedCategoryId?.takeIf { id -> typeCategories.any { it.id == id } }
     val amountCents = FormatUtil.parseAmountToCents(amountText)
-    var isNoteFocused by remember { mutableStateOf(false) }
     var isNoteVisible by remember { mutableStateOf(!transaction?.note.isNullOrBlank()) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
 
     val amountDescription = stringResource(R.string.transaction_amount) + " " + amountText.ifEmpty { "0" }
@@ -133,6 +132,14 @@ fun AddTransactionSheet(
         sheetState = sheetState,
         scrollState = rememberScrollState(),
     ) {
+        // Read inside the sheet so it reflects the sheet's own window, where the keyboard opens.
+        // The keypad follows the keyboard rather than the note's focus: closing the keyboard with back
+        // or a swipe keeps the note focused, which used to leave the keypad hidden for good.
+        val isKeyboardVisible by rememberKeyboardVisible()
+        LaunchedEffect(isKeyboardVisible) {
+            if (!isKeyboardVisible) focusManager.clearFocus()
+        }
+
         Column(
             modifier =
                 Modifier
@@ -207,10 +214,7 @@ fun AddTransactionSheet(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .onFocusChanged { isNoteFocused = it.isFocused },
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.transaction_note)) },
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
@@ -234,7 +238,7 @@ fun AddTransactionSheet(
             }
 
             AnimatedVisibility(
-                visible = !isNoteFocused,
+                visible = !isKeyboardVisible,
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {

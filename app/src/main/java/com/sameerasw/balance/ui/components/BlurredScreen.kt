@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -44,13 +45,20 @@ fun BlurredScreen(
                         direction = BlurDirection.TOP,
                     ),
         ) {
+            // Just enough to soften content under the navigation bar; there is no bottom toolbar to cover.
+            val bottomBlurHeightPx =
+                with(density) {
+                    (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BOTTOM_BLUR_EXTRA).toPx()
+                }
             content(
                 Modifier.progressiveBlur(
                     blurRadius = blurRadius,
-                    height = with(density) { 150.dp.toPx() },
+                    height = bottomBlurHeightPx,
                     direction = BlurDirection.BOTTOM,
                 ),
             )
         }
     }
 }
+
+private val BOTTOM_BLUR_EXTRA = 48.dp
