@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
+import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.PullTitleHeader
@@ -87,6 +88,7 @@ fun SectionLabel(text: String) {
 fun HomeScreen(
     balanceCents: Long,
     transactions: List<Transaction>,
+    categories: List<Category>,
     onTransactionLongClick: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -112,10 +114,12 @@ fun HomeScreen(
                 )
             }
         } else {
+            val categoriesById = categories.associateBy { it.id }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 transactions.forEach { transaction ->
                     TransactionBubble(
                         transaction = transaction,
+                        category = transaction.categoryId?.let { categoriesById[it] },
                         onLongClick = { onTransactionLongClick(transaction) },
                     )
                 }
@@ -128,6 +132,7 @@ fun HomeScreen(
 @Composable
 fun TransactionBubble(
     transaction: Transaction,
+    category: Category?,
     onLongClick: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -175,6 +180,14 @@ fun TransactionBubble(
                 horizontalAlignment = if (isDeposit) Alignment.Start else Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
+                if (category != null) {
+                    Text(
+                        text = category.name,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
                 Text(
                     text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(transaction.amountCents),
                     style = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded),

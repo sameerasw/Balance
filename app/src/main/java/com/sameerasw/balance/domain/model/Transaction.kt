@@ -11,6 +11,7 @@ data class Transaction(
     val amountCents: Long,
     val note: String,
     val timestamp: Long,
+    val categoryId: Long? = null,
 ) {
     val signedAmountCents: Long
         get() = if (type == TransactionType.DEPOSIT) amountCents else -amountCents

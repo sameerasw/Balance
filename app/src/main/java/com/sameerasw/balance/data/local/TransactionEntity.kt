@@ -2,6 +2,7 @@ package com.sameerasw.balance.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.sameerasw.balance.domain.model.Transaction
@@ -9,7 +10,15 @@ import com.sameerasw.balance.domain.model.TransactionType
 
 @Entity(
     tableName = "transactions",
-    indices = [Index(value = ["timestamp"])],
+    indices = [Index(value = ["timestamp"]), Index(value = ["category_id"])],
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["category_id"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
+    ],
 )
 data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -18,6 +27,7 @@ data class TransactionEntity(
     @ColumnInfo(name = "amount_cents") val amountCents: Long,
     @ColumnInfo(name = "note") val note: String,
     @ColumnInfo(name = "timestamp") val timestamp: Long,
+    @ColumnInfo(name = "category_id") val categoryId: Long? = null,
 )
 
 fun TransactionEntity.toDomain(): Transaction =
@@ -27,6 +37,7 @@ fun TransactionEntity.toDomain(): Transaction =
         amountCents = amountCents,
         note = note,
         timestamp = timestamp,
+        categoryId = categoryId,
     )
 
 fun Transaction.toEntity(): TransactionEntity =
@@ -36,4 +47,5 @@ fun Transaction.toEntity(): TransactionEntity =
         amountCents = amountCents,
         note = note,
         timestamp = timestamp,
+        categoryId = categoryId,
     )

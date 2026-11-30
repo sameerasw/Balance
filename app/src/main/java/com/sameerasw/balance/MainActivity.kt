@@ -91,6 +91,7 @@ class MainActivity : AppCompatActivity() {
             val isBlurEnabled by viewModel.isBlurEnabled
             val balanceCents by viewModel.projectedBalanceCents
             val transactions by viewModel.transactions
+            val categories by viewModel.categories
             var showTransactionSheet by remember { mutableStateOf(false) }
             // Held here rather than read from the view model, which clears it on save while the sheet is still closing.
             var sheetTransaction by remember { mutableStateOf<Transaction?>(null) }
@@ -116,6 +117,7 @@ class MainActivity : AppCompatActivity() {
                     HomeScreen(
                         balanceCents = balanceCents,
                         transactions = transactions,
+                        categories = categories,
                         onTransactionLongClick = { transaction ->
                             if (!showTransactionSheet) {
                                 sheetTransaction = transaction
@@ -154,16 +156,17 @@ class MainActivity : AppCompatActivity() {
                         val original = sheetTransaction
                         AddTransactionSheet(
                             transaction = original,
+                            categories = categories,
                             onDismissRequest = {
                                 viewModel.clearDraft()
                                 showTransactionSheet = false
                             },
                             onDraftChange = viewModel::updateDraft,
-                            onSave = { type, amountCents, note ->
+                            onSave = { type, amountCents, note, categoryId ->
                                 if (original != null) {
-                                    viewModel.updateTransaction(original, type, amountCents, note)
+                                    viewModel.updateTransaction(original, type, amountCents, note, categoryId)
                                 } else {
-                                    viewModel.addTransaction(type, amountCents, note)
+                                    viewModel.addTransaction(type, amountCents, note, categoryId)
                                 }
                             },
                         )

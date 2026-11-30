@@ -3,6 +3,7 @@ package com.sameerasw.balance.ui.features
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -10,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.sameerasw.balance.R
+import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.MadebySameeraswCard
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.dialogs.AboutSection
@@ -17,6 +20,7 @@ import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.core.sheets.HelpBottomSheet
+import com.sameerasw.balance.ui.sheets.CategorySheet
 import com.sameerasw.balance.viewmodels.MainViewModel
 
 @Composable
@@ -32,6 +36,8 @@ fun SettingsScreen(
     val isHapticsEnabled by viewModel.isHapticsEnabled
     val isDeveloperModeEnabled by viewModel.isDeveloperModeEnabled
     var showHelpSheet by remember { mutableStateOf(false) }
+    val categories by viewModel.categories
+    var categorySheet by remember { mutableStateOf<CategorySheetTarget?>(null) }
 
     ScreenColumn(
         modifier = modifier,
@@ -41,6 +47,23 @@ fun SettingsScreen(
             title = stringResource(R.string.settings_title),
             state = headerState,
         )
+
+        TransactionType.entries.forEach { type ->
+            SectionLabel(
+                stringResource(
+                    if (type == TransactionType.DEPOSIT) {
+                        R.string.settings_section_deposit_types
+                    } else {
+                        R.string.settings_section_withdrawal_types
+                    },
+                ),
+            )
+            CategoryList(
+                categories = categories.filter { it.type == type },
+                onCategoryClick = { categorySheet = CategorySheetTarget(it, it.type) },
+                onAddClick = { categorySheet = CategorySheetTarget(null, type) },
+            )
+        }
 
         SectionLabel(stringResource(R.string.settings_section_general))
 
@@ -121,4 +144,21 @@ fun SettingsScreen(
     if (showHelpSheet) {
         HelpBottomSheet(onDismissRequest = { showHelpSheet = false })
     }
+
+    categorySheet?.let { target ->
+        key(target) {
+            CategorySheet(
+                category = target.category,
+                defaultType = target.type,
+                onDismissRequest = { categorySheet = null },
+                onSave = viewModel::saveCategory,
+                onDelete = viewModel::deleteCategory,
+            )
+        }
+    }
 }
+
+private data class CategorySheetTarget(
+    val category: Category?,
+    val type: TransactionType,
+)

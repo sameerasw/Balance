@@ -18,6 +18,7 @@ class TransactionRepository(context: Context) {
         type: TransactionType,
         amountCents: Long,
         note: String,
+        categoryId: Long?,
         timestamp: Long = System.currentTimeMillis(),
     ): Long =
         dao.insert(
@@ -27,6 +28,7 @@ class TransactionRepository(context: Context) {
                 amountCents = amountCents,
                 note = note,
                 timestamp = timestamp,
+                categoryId = categoryId,
             ).toEntity(),
         )
 

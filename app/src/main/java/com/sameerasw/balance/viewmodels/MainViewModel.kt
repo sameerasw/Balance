@@ -6,8 +6,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.sameerasw.balance.data.repository.CategoryRepository
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
+import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
@@ -16,6 +18,7 @@ import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val transactionRepository = TransactionRepository(application)
+    private val categoryRepository = CategoryRepository(application)
 
     val isPitchBlackThemeEnabled = mutableStateOf(false)
     val isBlurEnabled = mutableStateOf(true)
@@ -23,6 +26,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isDeveloperModeEnabled = mutableStateOf(false)
 
     val transactions = mutableStateOf<List<Transaction>>(emptyList())
+
+    val categories = mutableStateOf<List<Category>>(emptyList())
 
     val balanceCents = derivedStateOf { transactions.value.sumOf { it.signedAmountCents } }
 
@@ -43,6 +48,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     init {
+        viewModelScope.launch {
+            categoryRepository.observeCategories().collect { categories.value = it }
+        }
         viewModelScope.launch {
             transactionRepository.observeTransactions().collect {
                 transactions.value = it
@@ -76,10 +84,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         type: TransactionType,
         amountCents: Long,
         note: String,
+        categoryId: Long?,
     ) {
         if (draft.value != null) isDraftCommitted = true
         viewModelScope.launch {
-            transactionRepository.addTransaction(type, amountCents, note)
+            transactionRepository.addTransaction(type, amountCents, note, categoryId)
         }
     }
 
@@ -89,11 +98,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         type: TransactionType,
         amountCents: Long,
         note: String,
+        categoryId: Long?,
     ) {
         isDraftCommitted = true
         viewModelScope.launch {
-            transactionRepository.updateTransaction(original.copy(type = type, amountCents = amountCents, note = note))
+            transactionRepository.updateTransaction(
+                original.copy(type = type, amountCents = amountCents, note = note, categoryId = categoryId),
+            )
         }
+    }
+
+    fun saveCategory(category: Category) {
+        viewModelScope.launch {
+            if (category.id == 0L) categoryRepository.addCategory(category) else categoryRepository.updateCategory(category)
+        }
+    }
+
+    fun deleteCategory(id: Long) {
+        viewModelScope.launch { categoryRepository.deleteCategory(id) }
     }
 
     fun check(context: Context) {

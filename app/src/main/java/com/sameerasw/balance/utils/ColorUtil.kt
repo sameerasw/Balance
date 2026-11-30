@@ -2,7 +2,6 @@ package com.sameerasw.balance.utils
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import kotlin.math.abs
 
 object ColorUtil {
     private val pastelColors =
@@ -27,9 +26,8 @@ object ColorUtil {
         )
 
     fun getPastelColorFor(key: Any): Color {
-        val hash = abs(key.hashCode())
-        val index = hash % pastelColors.size
-        return pastelColors[index]
+        // floorMod rather than abs(), which stays negative for Int.MIN_VALUE.
+        return pastelColors[Math.floorMod(key.hashCode(), pastelColors.size)]
     }
 
     fun toRichColor(color: Color): Color {

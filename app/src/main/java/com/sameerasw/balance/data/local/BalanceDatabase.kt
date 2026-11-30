@@ -5,14 +5,16 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-// Bumping the version needs a Migration added to the builder below; schemas are exported to app/schemas.
+// Bumping the version needs a Migration in Migrations.kt added to the builder below; schemas are exported to app/schemas.
 @Database(
-    entities = [TransactionEntity::class],
-    version = 1,
+    entities = [TransactionEntity::class, CategoryEntity::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class BalanceDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
+
+    abstract fun categoryDao(): CategoryDao
 
     companion object {
         private const val DATABASE_NAME = "balance.db"
@@ -24,6 +26,7 @@ abstract class BalanceDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room
                     .databaseBuilder(context.applicationContext, BalanceDatabase::class.java, DATABASE_NAME)
+                    .addMigrations(MIGRATION_1_2)
                     .build()
                     .also { instance = it }
             }

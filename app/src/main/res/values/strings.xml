@@ -14,6 +14,12 @@
     <string name="transaction_note">Note (optional)</string>
     <string name="keypad_backspace">Delete</string>
     <string name="action_edit">Edit</string>
+    <string name="action_delete">Delete</string>
+
+    <string name="settings_section_deposit_types">Money in types</string>
+    <string name="settings_section_withdrawal_types">Money out types</string>
+    <string name="category_add">Add type</string>
+    <string name="category_name">Name</string>
 
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>

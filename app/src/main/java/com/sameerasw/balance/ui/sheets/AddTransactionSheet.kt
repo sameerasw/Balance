@@ -8,13 +8,11 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -26,6 +24,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -46,12 +44,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
+import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.ui.components.CategoryCarousel
 import com.sameerasw.balance.ui.components.DigitKeypad
 import com.sameerasw.balance.ui.components.RollingText
-import com.sameerasw.balance.ui.core.pickers.SegmentedPicker
+import com.sameerasw.balance.ui.components.TransactionTypeToggle
 import com.sameerasw.balance.ui.core.sheets.BalanceBottomSheet
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.FormatUtil
@@ -61,17 +61,21 @@ import kotlinx.coroutines.launch
 @Composable
 fun AddTransactionSheet(
     onDismissRequest: () -> Unit,
-    onSave: (type: TransactionType, amountCents: Long, note: String) -> Unit,
+    onSave: (type: TransactionType, amountCents: Long, note: String, categoryId: Long?) -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit = {},
     transaction: Transaction? = null,
+    categories: List<Category> = emptyList(),
 ) {
     val view = LocalView.current
     var type by remember { mutableStateOf(transaction?.type ?: TransactionType.WITHDRAWAL) }
     var amountText by remember { mutableStateOf(transaction?.let { FormatUtil.amountToInput(it.amountCents) } ?: "") }
     var note by remember { mutableStateOf(transaction?.note ?: "") }
+    // Kept per sheet rather than per type, so flipping + / − and back restores the pick.
+    var pickedCategoryId by remember { mutableStateOf(transaction?.categoryId) }
+    val typeCategories = categories.filter { it.type == type }
+    val selectedCategoryId = pickedCategoryId?.takeIf { id -> typeCategories.any { it.id == id } }
     val amountCents = FormatUtil.parseAmountToCents(amountText)
     var isNoteFocused by remember { mutableStateOf(false) }
-    val typeLabels = TransactionType.entries.associateWith { stringResource(it.labelRes()) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -100,7 +104,7 @@ fun AddTransactionSheet(
     val save = {
         if (amountCents != null) {
             HapticUtil.performVirtualKeyHaptic(view)
-            onSave(type, amountCents, note.trim())
+            onSave(type, amountCents, note.trim(), selectedCategoryId)
             close()
         }
     }
@@ -163,6 +167,16 @@ fun AddTransactionSheet(
                 keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             )
 
+            if (typeCategories.isNotEmpty()) {
+                key(type) {
+                    CategoryCarousel(
+                        categories = typeCategories,
+                        selectedCategoryId = selectedCategoryId,
+                        onCategorySelected = { pickedCategoryId = it },
+                    )
+                }
+            }
+
             AnimatedVisibility(
                 visible = !isNoteFocused,
                 enter = fadeIn() + expandVertically(),
@@ -180,22 +194,10 @@ fun AddTransactionSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                SegmentedPicker(
-                    items = TransactionType.entries,
-                    selectedItem = type,
-                    onItemSelected = { type = it },
-                    labelProvider = { "" },
-                    iconProvider = {
-                        Icon(
-                            painter = painterResource(id = it.iconRes()),
-                            contentDescription = typeLabels.getValue(it),
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    modifier = Modifier.width(132.dp),
-                    containerColor = Color.Transparent,
-                    contentPadding = PaddingValues(0.dp),
-                    buttonHeight = BOTTOM_ROW_HEIGHT,
+                TransactionTypeToggle(
+                    type = type,
+                    onTypeChange = { type = it },
+                    height = BOTTOM_ROW_HEIGHT,
                 )
                 Button(
                     onClick = save,
@@ -217,16 +219,4 @@ fun AddTransactionSheet(
     }
 }
 
-private val BOTTOM_ROW_HEIGHT = 56.dp
-
-private fun TransactionType.labelRes(): Int =
-    when (this) {
-        TransactionType.DEPOSIT -> R.string.transaction_type_deposit
-        TransactionType.WITHDRAWAL -> R.string.transaction_type_withdraw
-    }
-
-private fun TransactionType.iconRes(): Int =
-    when (this) {
-        TransactionType.DEPOSIT -> R.drawable.rounded_add_24
-        TransactionType.WITHDRAWAL -> R.drawable.rounded_remove_24
-    }
+internal val BOTTOM_ROW_HEIGHT = 56.dp
