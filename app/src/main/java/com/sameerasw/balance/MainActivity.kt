@@ -102,9 +102,9 @@ class MainActivity : AppCompatActivity() {
 
             val isPitchBlackThemeEnabled by viewModel.isPitchBlackThemeEnabled
             val isBlurEnabled by viewModel.isBlurEnabled
-            val balanceCents by viewModel.balanceCents
-            val monthInCents by viewModel.monthInCents
-            val monthOutCents by viewModel.monthOutCents
+            val balanceCents by viewModel.projectedBalanceCents
+            val monthInCents by viewModel.projectedMonthInCents
+            val monthOutCents by viewModel.projectedMonthOutCents
             val transactions by viewModel.transactions
             var showAddTransactionSheet by remember { mutableStateOf(false) }
 
@@ -215,7 +215,11 @@ class MainActivity : AppCompatActivity() {
 
                     if (showAddTransactionSheet) {
                         AddTransactionSheet(
-                            onDismissRequest = { showAddTransactionSheet = false },
+                            onDismissRequest = {
+                                viewModel.clearDraft()
+                                showAddTransactionSheet = false
+                            },
+                            onDraftChange = viewModel::updateDraft,
                             onSave = { type, amountCents, note ->
                                 viewModel.addTransaction(type, amountCents, note)
                             },

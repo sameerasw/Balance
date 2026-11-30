@@ -172,12 +172,10 @@ fun PullTitleText(
     style: TextStyle,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    Text(
+    RollingText(
         text = text,
         style = style,
         color = color,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
         modifier = Modifier.basicMarquee(),
     )
 }

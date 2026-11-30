@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
 import com.sameerasw.balance.domain.model.Transaction
+import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.utils.HapticUtil
 import java.time.Instant
@@ -45,10 +46,42 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             currentMonthTransactions.value.filter { it.type == TransactionType.WITHDRAWAL }.sumOf { it.amountCents }
         }
 
+    val draft = mutableStateOf<TransactionDraft?>(null)
+
+    // Set once a draft is saved; the draft is dropped in the same update that delivers the saved
+    // row, so the totals never count it twice or flick back while Room is writing.
+    private var isDraftCommitted = false
+
+    val projectedBalanceCents = derivedStateOf { balanceCents.value + (draft.value?.signedAmountCents ?: 0) }
+
+    val projectedMonthInCents =
+        derivedStateOf {
+            monthInCents.value + (draft.value?.takeIf { it.type == TransactionType.DEPOSIT }?.amountCents ?: 0)
+        }
+
+    val projectedMonthOutCents =
+        derivedStateOf {
+            monthOutCents.value + (draft.value?.takeIf { it.type == TransactionType.WITHDRAWAL }?.amountCents ?: 0)
+        }
+
     init {
         viewModelScope.launch {
-            transactionRepository.observeTransactions().collect { transactions.value = it }
+            transactionRepository.observeTransactions().collect {
+                transactions.value = it
+                if (isDraftCommitted) {
+                    draft.value = null
+                    isDraftCommitted = false
+                }
+            }
         }
+    }
+
+    fun updateDraft(newDraft: TransactionDraft?) {
+        if (!isDraftCommitted) draft.value = newDraft
+    }
+
+    fun clearDraft() {
+        if (!isDraftCommitted) draft.value = null
     }
 
     fun addTransaction(
@@ -56,6 +89,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         amountCents: Long,
         note: String,
     ) {
+        if (draft.value != null) isDraftCommitted = true
         viewModelScope.launch {
             transactionRepository.addTransaction(type, amountCents, note)
         }

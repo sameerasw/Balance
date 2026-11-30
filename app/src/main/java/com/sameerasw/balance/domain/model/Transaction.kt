@@ -15,3 +15,11 @@ data class Transaction(
     val signedAmountCents: Long
         get() = if (type == TransactionType.DEPOSIT) amountCents else -amountCents
 }
+
+data class TransactionDraft(
+    val type: TransactionType,
+    val amountCents: Long,
+) {
+    val signedAmountCents: Long
+        get() = if (type == TransactionType.DEPOSIT) amountCents else -amountCents
+}
