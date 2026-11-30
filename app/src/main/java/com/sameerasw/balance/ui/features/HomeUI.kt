@@ -45,6 +45,8 @@ import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
 import com.sameerasw.balance.ui.components.LongPressFabHeight
 import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.PullTitleHeader
+import com.sameerasw.balance.ui.components.RollingText
+import com.sameerasw.balance.ui.components.SquiggleDivider
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
@@ -97,6 +99,8 @@ fun SectionLabel(text: String) {
 @Composable
 fun HomeScreen(
     balanceCents: Long,
+    monthInCents: Long,
+    monthOutCents: Long,
     transactions: List<Transaction>,
     categories: List<Category>,
     onTransactionLongClick: (Transaction) -> Unit,
@@ -132,11 +136,44 @@ fun HomeScreen(
             }
         }
 
+        MonthTotals(monthInCents = monthInCents, monthOutCents = monthOutCents)
+
         PullTitleHeader(
             title = FormatUtil.formatAmount(balanceCents),
             caption = stringResource(R.string.home_header_caption),
             state = headerState,
         )
+    }
+}
+
+// A squiggle across the screen, then this month's money in (left, the deposit side) and money out
+// (right, the withdrawal side), counted from the 1st of the month.
+@Composable
+private fun MonthTotals(
+    monthInCents: Long,
+    monthOutCents: Long,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SquiggleDivider(bleed = 16.dp)
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            val style = MaterialTheme.typography.titleMedium.copy(fontFamily = GoogleSansFlexRounded)
+            RollingText(
+                text = "+" + FormatUtil.formatAmount(monthInCents),
+                style = style,
+                color = amountColor(isDeposit = true),
+            )
+            RollingText(
+                text = "−" + FormatUtil.formatAmount(monthOutCents),
+                style = style,
+                color = amountColor(isDeposit = false),
+            )
+        }
     }
 }
 

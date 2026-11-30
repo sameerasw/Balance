@@ -18,6 +18,9 @@ import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.utils.CategoryImageStore
 import com.sameerasw.balance.utils.HapticUtil
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -50,6 +53,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 (editingTransaction.value?.signedAmountCents ?: 0) +
                 (draft.value?.signedAmountCents ?: 0)
         }
+
+    // Totals since the 1st of the current month, with the same live preview as the balance: an edit
+    // swaps its original amount for the draft, and a new draft counts towards this month.
+    val projectedMonthInCents = derivedStateOf { projectedMonthTotal(TransactionType.DEPOSIT) }
+    val projectedMonthOutCents = derivedStateOf { projectedMonthTotal(TransactionType.WITHDRAWAL) }
+
+    private fun projectedMonthTotal(type: TransactionType): Long {
+        val month = YearMonth.now()
+        val zone = ZoneId.systemDefault()
+        fun isThisMonth(timestamp: Long) = YearMonth.from(Instant.ofEpochMilli(timestamp).atZone(zone)) == month
+
+        val editing = editingTransaction.value
+        val saved =
+            transactions.value
+                .filter { it.type == type && it.id != editing?.id && isThisMonth(it.timestamp) }
+                .sumOf { it.amountCents }
+        val editingCounts = editing == null || isThisMonth(editing.timestamp)
+        val pending = draft.value?.takeIf { it.type == type && editingCounts }?.amountCents ?: 0
+        return saved + pending
+    }
 
     init {
         viewModelScope.launch {

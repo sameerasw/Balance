@@ -91,6 +91,8 @@ class MainActivity : AppCompatActivity() {
             val isPitchBlackThemeEnabled by viewModel.isPitchBlackThemeEnabled
             val isBlurEnabled by viewModel.isBlurEnabled
             val balanceCents by viewModel.projectedBalanceCents
+            val monthInCents by viewModel.projectedMonthInCents
+            val monthOutCents by viewModel.projectedMonthOutCents
             val transactions by viewModel.transactions
             val categories by viewModel.categories
             var showTransactionSheet by remember { mutableStateOf(false) }
@@ -117,6 +119,8 @@ class MainActivity : AppCompatActivity() {
 
                     HomeScreen(
                         balanceCents = balanceCents,
+                        monthInCents = monthInCents,
+                        monthOutCents = monthOutCents,
                         transactions = transactions,
                         categories = categories,
                         onTransactionLongClick = { transaction ->
