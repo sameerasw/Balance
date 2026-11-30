@@ -43,6 +43,7 @@ import com.sameerasw.balance.ui.components.LongPressFab
 import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
 import com.sameerasw.balance.ui.features.HomeScreen
 import com.sameerasw.balance.ui.sheets.AddTransactionSheet
+import com.sameerasw.balance.ui.sheets.TransactionDetailsSheet
 import com.sameerasw.balance.ui.theme.BalanceTheme
 import com.sameerasw.balance.utils.setupEdgeToEdge
 import com.sameerasw.balance.viewmodels.MainViewModel
@@ -98,6 +99,14 @@ class MainActivity : AppCompatActivity() {
             var showTransactionSheet by remember { mutableStateOf(false) }
             // Held here rather than read from the view model, which clears it on save while the sheet is still closing.
             var sheetTransaction by remember { mutableStateOf<Transaction?>(null) }
+            var detailsTransactionId by remember { mutableStateOf<Long?>(null) }
+            val openEditor: (Transaction) -> Unit = { transaction ->
+                if (!showTransactionSheet) {
+                    sheetTransaction = transaction
+                    viewModel.startEditing(transaction)
+                    showTransactionSheet = true
+                }
+            }
 
             val entranceProgress = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
@@ -123,13 +132,8 @@ class MainActivity : AppCompatActivity() {
                         transactions = transactions,
                         categories = categories,
                         showTime = isShowTimeEnabled,
-                        onTransactionLongClick = { transaction ->
-                            if (!showTransactionSheet) {
-                                sheetTransaction = transaction
-                                viewModel.startEditing(transaction)
-                                showTransactionSheet = true
-                            }
-                        },
+                        onTransactionClick = { detailsTransactionId = it.id },
+                        onTransactionLongClick = openEditor,
                         modifier =
                             scrollContentModifier
                                 .offset { IntOffset(0, contentOffsetY.toInt()) }
@@ -153,6 +157,22 @@ class MainActivity : AppCompatActivity() {
                                 .offset { IntOffset(0, fabOffsetY.toInt()) }
                                 .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
                     )
+                }
+
+                // Looked up by id so the sheet always shows the latest saved version.
+                transactions.firstOrNull { it.id == detailsTransactionId }?.let { transaction ->
+                    key(transaction.id) {
+                        TransactionDetailsSheet(
+                            transaction = transaction,
+                            category = transaction.categoryId?.let { id -> categories.firstOrNull { it.id == id } },
+                            balanceAfterCents = viewModel.balanceAfter(transaction),
+                            onEdit = {
+                                detailsTransactionId = null
+                                openEditor(transaction)
+                            },
+                            onDismissRequest = { detailsTransactionId = null },
+                        )
+                    }
                 }
 
                 if (showTransactionSheet) {

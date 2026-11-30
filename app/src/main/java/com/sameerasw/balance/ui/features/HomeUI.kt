@@ -28,8 +28,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -54,7 +52,8 @@ import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
-import com.sameerasw.balance.utils.ColorUtil
+import com.sameerasw.balance.ui.theme.amountColor
+import com.sameerasw.balance.ui.theme.readablePastel
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import java.time.Instant
@@ -112,6 +111,7 @@ fun HomeScreen(
     transactions: List<Transaction>,
     categories: List<Category>,
     showTime: Boolean,
+    onTransactionClick: (Transaction) -> Unit,
     onTransactionLongClick: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -155,6 +155,7 @@ fun HomeScreen(
                             transaction = transaction,
                             category = transaction.categoryId?.let { categoriesById[it] },
                             showTime = showTime,
+                            onClick = { onTransactionClick(transaction) },
                             onLongClick = { onTransactionLongClick(transaction) },
                         )
                     }
@@ -281,10 +282,12 @@ fun TransactionBubble(
     transaction: Transaction,
     category: Category?,
     showTime: Boolean,
+    onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
     val view = LocalView.current
     val editLabel = stringResource(R.string.action_edit)
+    val detailsLabel = stringResource(R.string.action_details)
     val isDeposit = transaction.type == TransactionType.DEPOSIT
     val amountColor = amountColor(isDeposit)
     val shape =
@@ -317,14 +320,17 @@ fun TransactionBubble(
                     .weight(1f, fill = false)
                     .clip(shape)
                     .combinedClickable(
-                        onClickLabel = null,
+                        onClickLabel = detailsLabel,
                         onLongClickLabel = editLabel,
                         onLongClick = {
                             HapticUtil.performHeavyHaptic(view)
                             onLongClick()
                         },
                         hapticFeedbackEnabled = false,
-                        onClick = {},
+                        onClick = {
+                            HapticUtil.performUIHaptic(view)
+                            onClick()
+                        },
                     ),
         ) {
             Column(
@@ -413,18 +419,6 @@ private fun TransactionAvatar(category: Category?) {
     }
 }
 
-@Composable
-private fun amountColor(isDeposit: Boolean): Color = readablePastel(if (isDeposit) PASTEL_GREEN else PASTEL_RED)
-
-// Pastels read well on dark bubbles but are too faint on light ones, so a richer shade is used there.
-@Composable
-private fun readablePastel(pastel: Color): Color {
-    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (isDarkSurface) pastel else ColorUtil.toRichColor(pastel)
-}
-
-private val PASTEL_GREEN = Color(0xFFA5D6A7)
-private val PASTEL_RED = Color(0xFFEF9A9A)
 private val AVATAR_SIZE = 36.dp
 
 // How far the collapsed header may sit over the FAB: its text leaves about this much empty space below.

@@ -103,6 +103,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // Saved balance right after this transaction, using the list's order (time, then id) for ties.
+    fun balanceAfter(transaction: Transaction): Long =
+        transactions.value
+            .filter { it.timestamp < transaction.timestamp || (it.timestamp == transaction.timestamp && it.id <= transaction.id) }
+            .sumOf { it.signedAmountCents }
+
     fun updateDraft(newDraft: TransactionDraft?) {
         if (!isDraftCommitted) draft.value = newDraft
     }

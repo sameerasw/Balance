@@ -16,9 +16,11 @@
     <string name="transaction_title">Title</string>
     <string name="transaction_title_required">This type uses the note as its title</string>
     <string name="keypad_backspace">Delete</string>
+
     <string name="transaction_date_today">Today</string>
     <string name="transaction_time_now">Now</string>
     <string name="action_edit">Edit</string>
+    <string name="action_details">Details</string>
     <string name="action_done">Done</string>
     <string name="action_delete">Delete</string>
 
