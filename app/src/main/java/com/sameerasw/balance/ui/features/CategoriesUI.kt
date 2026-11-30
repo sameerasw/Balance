@@ -30,7 +30,7 @@ fun CategoryList(
     RoundedCardContainer {
         categories.forEach { category ->
             CategoryRow(
-                title = category.name,
+                title = if (category.isCustom) stringResource(R.string.category_custom) else category.name,
                 onClick = { onCategoryClick(category) },
                 leading = { CategoryIcon(category = category) },
             )

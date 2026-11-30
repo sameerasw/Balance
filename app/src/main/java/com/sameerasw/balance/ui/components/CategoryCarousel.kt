@@ -15,12 +15,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.utils.HapticUtil
 
@@ -33,6 +35,7 @@ fun CategoryCarousel(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val customLabel = stringResource(R.string.category_custom)
     val state = rememberCarouselState { categories.size }
 
     HorizontalMultiBrowseCarousel(
@@ -74,7 +77,7 @@ fun CategoryCarousel(
                         HapticUtil.performUIHaptic(view)
                         onCategorySelected(if (isSelected) null else category.id)
                     }.semantics {
-                        contentDescription = category.name
+                        contentDescription = if (category.isCustom) customLabel else category.name
                         selected = isSelected
                         role = Role.RadioButton
                     },

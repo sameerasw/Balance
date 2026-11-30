@@ -190,9 +190,12 @@ fun TransactionBubble(
                 horizontalAlignment = if (isDeposit) Alignment.Start else Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (category != null) {
+                // Custom (nameless) types use the transaction's note as the title instead.
+                val usesNoteAsTitle = category?.isCustom == true
+                val title = if (usesNoteAsTitle) transaction.note else category?.name
+                if (category != null && !title.isNullOrBlank()) {
                     Text(
-                        text = category.name,
+                        text = title,
                         style = MaterialTheme.typography.labelLarge,
                         color = readablePastel(category.pastelColor),
                         maxLines = 1,
@@ -204,7 +207,7 @@ fun TransactionBubble(
                     color = amountColor,
                     maxLines = 1,
                 )
-                if (transaction.note.isNotBlank()) {
+                if (transaction.note.isNotBlank() && !usesNoteAsTitle) {
                     Text(
                         text = transaction.note,
                         style = MaterialTheme.typography.bodyMedium,

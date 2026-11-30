@@ -93,6 +93,12 @@ fun AddTransactionSheet(
     val selectedCategoryId = pickedCategoryId?.takeIf { id -> typeCategories.any { it.id == id } }
     val amountCents = FormatUtil.parseAmountToCents(amountText)
     var isNoteVisible by remember { mutableStateOf(!transaction?.note.isNullOrBlank()) }
+    // Custom (nameless) types take their title from the note, so it becomes required.
+    val isNoteRequired = typeCategories.firstOrNull { it.id == selectedCategoryId }?.isCustom == true
+    val canSave = amountCents != null && (!isNoteRequired || note.isNotBlank())
+    LaunchedEffect(isNoteRequired) {
+        if (isNoteRequired) isNoteVisible = true
+    }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
@@ -119,7 +125,7 @@ fun AddTransactionSheet(
     }
 
     val save = {
-        if (amountCents != null) {
+        if (canSave && amountCents != null) {
             HapticUtil.performVirtualKeyHaptic(view)
             onSave(type, amountCents, note.trim(), selectedCategoryId, timestamp)
             close()
@@ -215,7 +221,16 @@ fun AddTransactionSheet(
                     value = note,
                     onValueChange = { note = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.transaction_note)) },
+                    label = {
+                        Text(stringResource(if (isNoteRequired) R.string.transaction_title else R.string.transaction_note))
+                    },
+                    isError = isNoteRequired && note.isBlank(),
+                    supportingText =
+                        if (isNoteRequired) {
+                            { Text(stringResource(R.string.transaction_title_required)) }
+                        } else {
+                            null
+                        },
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
                     keyboardOptions =
@@ -261,7 +276,7 @@ fun AddTransactionSheet(
                 )
                 Button(
                     onClick = save,
-                    enabled = amountCents != null,
+                    enabled = canSave,
                     shape = MaterialTheme.shapes.extraLarge,
                     modifier =
                         Modifier

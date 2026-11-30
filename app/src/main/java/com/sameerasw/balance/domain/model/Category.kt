@@ -10,4 +10,8 @@ data class Category(
 ) {
     val initial: String
         get() = name.trim().firstOrNull()?.uppercase() ?: ""
+
+    // A nameless type is a custom one: each transaction's note is used as its title instead.
+    val isCustom: Boolean
+        get() = name.isBlank()
 }

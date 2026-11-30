@@ -12,6 +12,8 @@
     <string name="transaction_type_withdraw">Withdraw</string>
     <string name="transaction_amount">Amount</string>
     <string name="transaction_note">Note</string>
+    <string name="transaction_title">Title</string>
+    <string name="transaction_title_required">This type uses the note as its title</string>
     <string name="keypad_backspace">Delete</string>
     <string name="transaction_date_today">Today</string>
     <string name="transaction_time_now">Now</string>
@@ -23,6 +25,8 @@
     <string name="settings_section_withdrawal_types">Money out types</string>
     <string name="category_add">Add type</string>
     <string name="category_name">Name</string>
+    <string name="category_name_empty_hint">Leave empty to title each transaction by its note</string>
+    <string name="category_custom">Custom</string>
     <string name="category_pick_image">Choose icon image</string>
     <string name="category_remove_image">Remove icon image</string>
     <string name="category_image_from_device">Choose from device</string>

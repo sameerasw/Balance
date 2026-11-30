@@ -138,15 +138,14 @@ fun CategorySheet(
             .invokeOnCompletion { if (!sheetState.isVisible) onDismissRequest() }
     }
 
+    // An empty name is allowed: it makes a custom type whose transactions use their note as the title.
     val save = {
-        if (trimmedName.isNotEmpty()) {
-            HapticUtil.performVirtualKeyHaptic(view)
-            onSave(
-                Category(id = category?.id ?: 0, name = trimmedName, type = type, imageUri = existingImage, color = color),
-                pickedImage,
-            )
-            close()
-        }
+        HapticUtil.performVirtualKeyHaptic(view)
+        onSave(
+            Category(id = category?.id ?: 0, name = trimmedName, type = type, imageUri = existingImage, color = color),
+            pickedImage,
+        )
+        close()
     }
 
     BalanceBottomSheet(
@@ -229,6 +228,12 @@ fun CategorySheet(
                             .weight(1f)
                             .focusRequester(nameFocusRequester),
                     label = { Text(stringResource(R.string.category_name)) },
+                    supportingText =
+                        if (trimmedName.isEmpty()) {
+                            { Text(stringResource(R.string.category_name_empty_hint)) }
+                        } else {
+                            null
+                        },
                     singleLine = true,
                     shape = MaterialTheme.shapes.large,
                     keyboardOptions =
@@ -319,7 +324,6 @@ fun CategorySheet(
                 }
                 Button(
                     onClick = save,
-                    enabled = trimmedName.isNotEmpty(),
                     shape = MaterialTheme.shapes.extraLarge,
                     modifier =
                         Modifier
