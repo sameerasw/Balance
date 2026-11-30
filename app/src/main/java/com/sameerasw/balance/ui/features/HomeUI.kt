@@ -3,28 +3,30 @@ package com.sameerasw.balance.ui.features
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Transaction
@@ -95,62 +97,80 @@ fun HomeScreen(
             state = headerState,
         )
 
-        RoundedCardContainer {
-            if (transactions.isEmpty()) {
+        if (transactions.isEmpty()) {
+            RoundedCardContainer {
                 IconToggleItem(
                     iconRes = R.drawable.rounded_history_24,
                     title = stringResource(R.string.home_empty_title),
                     description = stringResource(R.string.home_empty_desc),
                     showToggle = false,
                 )
-            } else {
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 transactions.forEach { transaction ->
-                    TransactionItem(transaction)
+                    TransactionBubble(transaction)
                 }
             }
         }
     }
 }
 
+// Deposits sit on the left and withdrawals on the right, like the two sides of a conversation.
 @Composable
-fun TransactionItem(transaction: Transaction) {
+fun TransactionBubble(transaction: Transaction) {
+    val context = LocalContext.current
     val isDeposit = transaction.type == TransactionType.DEPOSIT
     val accent = if (isDeposit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    val shape =
+        if (isDeposit) {
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 24.dp, bottomStart = 6.dp)
+        } else {
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 6.dp, bottomStart = 24.dp)
+        }
+    val textAlign = if (isDeposit) TextAlign.Start else TextAlign.End
 
-    ListItem(
-        leadingContent = {
-            Icon(
-                painter = painterResource(id = if (isDeposit) R.drawable.rounded_add_24 else R.drawable.rounded_remove_24),
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(24.dp),
-            )
-        },
-        headlineContent = {
-            Text(
-                text =
-                    transaction.note.ifBlank {
-                        stringResource(if (isDeposit) R.string.transaction_type_deposit else R.string.transaction_type_withdraw)
-                    },
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-        },
-        supportingContent = {
-            Text(
-                text = FormatUtil.formatDateTime(transaction.timestamp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-        trailingContent = {
-            Text(
-                text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(transaction.amountCents),
-                style = MaterialTheme.typography.titleMedium.copy(fontFamily = GoogleSansFlexRounded),
-                color = accent,
-            )
-        },
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
-    )
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (isDeposit) 0.dp else BUBBLE_OPPOSITE_INSET,
+                    end = if (isDeposit) BUBBLE_OPPOSITE_INSET else 0.dp,
+                ),
+        horizontalArrangement = if (isDeposit) Arrangement.Start else Arrangement.End,
+    ) {
+        Surface(
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceBright,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                horizontalAlignment = if (isDeposit) Alignment.Start else Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(transaction.amountCents),
+                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded),
+                    color = accent,
+                    maxLines = 1,
+                )
+                if (transaction.note.isNotBlank()) {
+                    Text(
+                        text = transaction.note,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = textAlign,
+                    )
+                }
+                Text(
+                    text = FormatUtil.formatDateTime(context, transaction.timestamp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
+
+private val BUBBLE_OPPOSITE_INSET = 56.dp

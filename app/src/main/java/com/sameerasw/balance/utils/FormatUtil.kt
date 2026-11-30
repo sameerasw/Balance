@@ -1,8 +1,9 @@
 package com.sameerasw.balance.utils
 
+import android.content.Context
+import android.text.format.DateFormat
 import java.math.BigDecimal
 import java.text.NumberFormat
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
@@ -13,8 +14,14 @@ object FormatUtil {
             maximumFractionDigits = 2
         }.format(BigDecimal.valueOf(amountCents, 2))
 
-    fun formatDateTime(timestamp: Long): String =
-        SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(timestamp))
+    // Uses the device's date order and 12/24-hour setting.
+    fun formatDateTime(
+        context: Context,
+        timestamp: Long,
+    ): String {
+        val date = Date(timestamp)
+        return DateFormat.getDateFormat(context).format(date) + " " + DateFormat.getTimeFormat(context).format(date)
+    }
 
     // Accepts digits with at most one '.' and two decimals; returns null for anything else or zero.
     fun parseAmountToCents(input: String): Long? {
