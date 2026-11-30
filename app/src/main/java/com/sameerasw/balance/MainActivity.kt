@@ -105,6 +105,7 @@ class MainActivity : AppCompatActivity() {
             val balanceCents by viewModel.balanceCents
             val monthInCents by viewModel.monthInCents
             val monthOutCents by viewModel.monthOutCents
+            val transactions by viewModel.transactions
             var showAddTransactionSheet by remember { mutableStateOf(false) }
 
             val entranceProgress = remember { Animatable(0f) }
@@ -191,7 +192,7 @@ class MainActivity : AppCompatActivity() {
                                     ActivityScreen(
                                         monthInCents = monthInCents,
                                         monthOutCents = monthOutCents,
-                                        transactions = viewModel.transactions,
+                                        transactions = transactions,
                                     )
                                 else -> SettingsScreen(viewModel = viewModel)
                             }
