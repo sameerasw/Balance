@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -150,6 +151,7 @@ fun TransactionSheetHost(
                 SheetSurface(
                     surfaceKey = sheetSurfaceKey(shown.transactionId),
                     maxHeight = maxSheetHeight,
+                    isMorphing = transition.currentState != transition.targetState,
                     onDismiss = close,
                 ) {
                     transition.AnimatedContent(
@@ -211,9 +213,13 @@ fun TransactionSheetHost(
 private fun SheetSurface(
     surfaceKey: String,
     maxHeight: Dp,
+    // While opening, closing or switching layouts the shared pieces are drawn on their own layer
+    // heading for fixed targets; dragging the sheet then would leave them behind, so drags wait.
+    isMorphing: Boolean,
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val canDrag by rememberUpdatedState(!isMorphing)
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val dismissThresholdPx = with(density) { DISMISS_DISTANCE.toPx() }
@@ -253,7 +259,7 @@ private fun SheetSurface(
                     source: NestedScrollSource,
                 ): Offset {
                     // Content already at the top: further downward drags move the sheet.
-                    if (available.y > 0 && source == NestedScrollSource.UserInput) {
+                    if (canDrag && available.y > 0 && source == NestedScrollSource.UserInput) {
                         dragOffset += available.y
                         return Offset(0f, available.y)
                     }
@@ -294,6 +300,7 @@ private fun SheetSurface(
                     Modifier
                         .fillMaxWidth()
                         .draggable(
+                            enabled = !isMorphing,
                             state = rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
                             orientation = Orientation.Vertical,
                             onDragStopped = { velocity -> settle(velocity) },

@@ -110,10 +110,27 @@ class MainActivity : AppCompatActivity() {
             val isShowTimeEnabled by viewModel.isShowTimeEnabled
             // What the transaction sheet is showing; null while it's closed.
             var sheetTarget by remember { mutableStateOf<TransactionSheetTarget?>(null) }
+            // One transition for the sheet drives the bubbles, the FAB and the sheet itself, which is what
+            // lets the tapped bubble (or the FAB) morph into the sheet and back.
+            val sheetTransition = updateTransition(sheetTarget, label = "transaction_sheet")
+            // Mid-morph, opening another transaction would re-aim the running morph at a different bubble
+            // halfway through; such a tap waits here and opens once the sheet has fully closed.
+            var pendingOpen by remember { mutableStateOf<Pair<Transaction?, TransactionSheetMode>?>(null) }
+            val isSheetMorphing = sheetTransition.currentState != sheetTransition.targetState
             val openSheet: (Transaction?, TransactionSheetMode) -> Unit = { transaction, mode ->
-                if (sheetTarget == null) {
-                    if (transaction != null && mode == TransactionSheetMode.EDIT) viewModel.startEditing(transaction)
-                    sheetTarget = TransactionSheetTarget(transaction?.id, mode)
+                when {
+                    isSheetMorphing -> pendingOpen = transaction to mode
+                    sheetTarget == null -> {
+                        if (transaction != null && mode == TransactionSheetMode.EDIT) viewModel.startEditing(transaction)
+                        sheetTarget = TransactionSheetTarget(transaction?.id, mode)
+                    }
+                }
+            }
+            LaunchedEffect(isSheetMorphing, sheetTarget) {
+                val pending = pendingOpen
+                if (!isSheetMorphing && sheetTarget == null && pending != null) {
+                    pendingOpen = null
+                    openSheet(pending.first, pending.second)
                 }
             }
 
@@ -129,10 +146,6 @@ class MainActivity : AppCompatActivity() {
                         ),
                 )
             }
-
-            // One transition for the sheet drives the bubbles, the FAB and the sheet itself, which is what
-            // lets the tapped bubble (or the FAB) morph into the sheet and back.
-            val sheetTransition = updateTransition(sheetTarget, label = "transaction_sheet")
 
             BalanceTheme(pitchBlackTheme = isPitchBlackThemeEnabled) {
                 SharedTransitionLayout {
