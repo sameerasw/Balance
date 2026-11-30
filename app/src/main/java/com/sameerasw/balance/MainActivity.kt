@@ -42,8 +42,8 @@ import com.sameerasw.balance.ui.components.BlurredScreen
 import com.sameerasw.balance.ui.components.LongPressFab
 import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
 import com.sameerasw.balance.ui.features.HomeScreen
-import com.sameerasw.balance.ui.sheets.AddTransactionSheet
-import com.sameerasw.balance.ui.sheets.TransactionDetailsSheet
+import com.sameerasw.balance.ui.sheets.TransactionSheet
+import com.sameerasw.balance.ui.sheets.TransactionSheetMode
 import com.sameerasw.balance.ui.theme.BalanceTheme
 import com.sameerasw.balance.utils.setupEdgeToEdge
 import com.sameerasw.balance.viewmodels.MainViewModel
@@ -96,15 +96,12 @@ class MainActivity : AppCompatActivity() {
             val transactions by viewModel.transactions
             val categories by viewModel.categories
             val isShowTimeEnabled by viewModel.isShowTimeEnabled
-            var showTransactionSheet by remember { mutableStateOf(false) }
-            // Held here rather than read from the view model, which clears it on save while the sheet is still closing.
-            var sheetTransaction by remember { mutableStateOf<Transaction?>(null) }
-            var detailsTransactionId by remember { mutableStateOf<Long?>(null) }
-            val openEditor: (Transaction) -> Unit = { transaction ->
-                if (!showTransactionSheet) {
-                    sheetTransaction = transaction
-                    viewModel.startEditing(transaction)
-                    showTransactionSheet = true
+            // What the transaction sheet is showing; null while it's closed.
+            var sheetTarget by remember { mutableStateOf<TransactionSheetTarget?>(null) }
+            val openSheet: (Transaction?, TransactionSheetMode) -> Unit = { transaction, mode ->
+                if (sheetTarget == null) {
+                    if (transaction != null && mode == TransactionSheetMode.EDIT) viewModel.startEditing(transaction)
+                    sheetTarget = TransactionSheetTarget(transaction?.id, mode)
                 }
             }
 
@@ -132,8 +129,8 @@ class MainActivity : AppCompatActivity() {
                         transactions = transactions,
                         categories = categories,
                         showTime = isShowTimeEnabled,
-                        onTransactionClick = { detailsTransactionId = it.id },
-                        onTransactionLongClick = openEditor,
+                        onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS) },
+                        onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT) },
                         modifier =
                             scrollContentModifier
                                 .offset { IntOffset(0, contentOffsetY.toInt()) }
@@ -143,10 +140,7 @@ class MainActivity : AppCompatActivity() {
                     LongPressFab(
                         iconRes = R.drawable.rounded_plus_minus_24,
                         contentDescription = stringResource(R.string.transaction_new_title),
-                        onClick = {
-                            sheetTransaction = null
-                            showTransactionSheet = true
-                        },
+                        onClick = { openSheet(null, TransactionSheetMode.EDIT) },
                         onLongClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
                         onLongClickLabel = stringResource(R.string.settings_title),
                         modifier =
@@ -159,41 +153,30 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
-                // Looked up by id so the sheet always shows the latest saved version.
-                transactions.firstOrNull { it.id == detailsTransactionId }?.let { transaction ->
-                    key(transaction.id) {
-                        TransactionDetailsSheet(
+                sheetTarget?.let { target ->
+                    // Looked up by id so the sheet always shows the latest saved version.
+                    val transaction = target.transactionId?.let { id -> transactions.firstOrNull { it.id == id } }
+                    // Keyed so each opening starts from fresh sheet state.
+                    key(target) {
+                        TransactionSheet(
                             transaction = transaction,
-                            category = transaction.categoryId?.let { id -> categories.firstOrNull { it.id == id } },
-                            balanceAfterCents = viewModel.balanceAfter(transaction),
-                            onEdit = {
-                                detailsTransactionId = null
-                                openEditor(transaction)
-                            },
-                            onDismissRequest = { detailsTransactionId = null },
-                        )
-                    }
-                }
-
-                if (showTransactionSheet) {
-                    // Keyed so switching between new and edited transactions starts from fresh sheet state.
-                    key(sheetTransaction?.id) {
-                        val original = sheetTransaction
-                        AddTransactionSheet(
-                            transaction = original,
+                            startMode = target.mode,
                             categories = categories,
                             balanceCents = balanceCents,
-                            onDismissRequest = {
-                                viewModel.clearDraft()
-                                showTransactionSheet = false
-                            },
+                            balanceAfterCents = transaction?.let { viewModel.balanceAfter(it) } ?: balanceCents,
+                            onStartEditing = viewModel::startEditing,
+                            onStopEditing = viewModel::clearDraft,
                             onDraftChange = viewModel::updateDraft,
-                            onSave = { type, amountCents, note, categoryId, timestamp ->
+                            onSave = { original, type, amountCents, note, categoryId, timestamp ->
                                 if (original != null) {
                                     viewModel.updateTransaction(original, type, amountCents, note, categoryId, timestamp)
                                 } else {
                                     viewModel.addTransaction(type, amountCents, note, categoryId, timestamp)
                                 }
+                            },
+                            onDismissRequest = {
+                                viewModel.clearDraft()
+                                sheetTarget = null
                             },
                         )
                     }
@@ -202,3 +185,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
+private data class TransactionSheetTarget(
+    val transactionId: Long?,
+    val mode: TransactionSheetMode,
+)

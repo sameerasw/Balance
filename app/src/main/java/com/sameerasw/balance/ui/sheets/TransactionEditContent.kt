@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,24 +26,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -65,16 +62,15 @@ import com.sameerasw.balance.ui.components.TransactionTimePickerDialog
 import com.sameerasw.balance.ui.components.DigitKeypad
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.TransactionTypeToggle
-import com.sameerasw.balance.ui.core.sheets.BalanceBottomSheet
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import com.sameerasw.balance.utils.rememberKeyboardVisible
-import kotlinx.coroutines.launch
 
+// The add / edit layout of TransactionSheet. Shared-element keys match TransactionDetailsContent so
+// the amount, date, time, note and balance move between the two layouts.
 @Composable
-fun AddTransactionSheet(
-    onDismissRequest: () -> Unit,
+fun TransactionEditContent(
     // timestamp is null for a new transaction left on "now", so it is stamped at save time.
     onSave: (type: TransactionType, amountCents: Long, note: String, categoryId: Long?, timestamp: Long?) -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit = {},
@@ -104,10 +100,7 @@ fun AddTransactionSheet(
         if (isNoteRequired) isNoteVisible = true
     }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
-    val scope = rememberCoroutineScope()
-    val keyboardController = LocalSoftwareKeyboardController.current
 
     val amountDescription = stringResource(R.string.transaction_amount) + " " + amountText.ifEmpty { "0" }
 
@@ -120,186 +113,174 @@ fun AddTransactionSheet(
         if (FormatUtil.isValidAmountInput(next)) amountText = next
     }
 
-    val close: () -> Unit = {
-        focusManager.clearFocus()
-        keyboardController?.hide()
-        scope
-            .launch { sheetState.hide() }
-            .invokeOnCompletion { if (!sheetState.isVisible) onDismissRequest() }
-    }
-
     val save = {
         if (canSave && amountCents != null) {
             HapticUtil.performVirtualKeyHaptic(view)
+            focusManager.clearFocus()
             onSave(type, amountCents, note.trim(), selectedCategoryId, timestamp)
-            close()
         }
     }
 
-    // Scrollable so the note row can never push the keypad and save button off a short screen.
-    BalanceBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        scrollState = rememberScrollState(),
+    // Read inside the sheet so it reflects the sheet's own window, where the keyboard opens.
+    // The keypad follows the keyboard rather than the note's focus: closing the keyboard with back
+    // or a swipe keeps the note focused, which used to leave the keypad hidden for good.
+    val isKeyboardVisible by rememberKeyboardVisible()
+    LaunchedEffect(isKeyboardVisible) {
+        if (!isKeyboardVisible) focusManager.clearFocus()
+    }
+
+    Column(
+        modifier =
+            Modifier
+                .onDragUp {
+                    if (!isNoteVisible) {
+                        HapticUtil.performLightHaptic(view)
+                        isNoteVisible = true
+                    }
+                }.padding(horizontal = 24.dp)
+                .padding(top = 8.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Read inside the sheet so it reflects the sheet's own window, where the keyboard opens.
-        // The keypad follows the keyboard rather than the note's focus: closing the keyboard with back
-        // or a swipe keeps the note focused, which used to leave the keypad hidden for good.
-        val isKeyboardVisible by rememberKeyboardVisible()
-        LaunchedEffect(isKeyboardVisible) {
-            if (!isKeyboardVisible) focusManager.clearFocus()
+        if (balanceCents != null) {
+            BalanceChip(
+                balanceCents = balanceCents,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .sheetSharedBounds(SHARED_BALANCE),
+            )
         }
 
-        Column(
+        val accent =
+            if (type == TransactionType.DEPOSIT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+
+        Row(
             modifier =
                 Modifier
-                    .onDragUp {
-                        if (!isNoteVisible) {
-                            HapticUtil.performLightHaptic(view)
-                            isNoteVisible = true
-                        }
-                    }.padding(horizontal = 24.dp)
-                    .padding(top = 8.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                    ) { focusManager.clearFocus() }
+                    .clearAndSetSemantics { contentDescription = amountDescription }
+                    .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (balanceCents != null) {
-                BalanceChip(
-                    balanceCents = balanceCents,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
-            }
+            SharedAmount(
+                sign = if (type == TransactionType.DEPOSIT) "+" else "−",
+                digits = FormatUtil.formatInputForDisplay(amountText),
+                signColor = accent,
+                digitsColor = if (amountText.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+        }
 
-            val accent =
-                if (type == TransactionType.DEPOSIT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+        // Date and time are separate pills since the date is what usually changes.
+        Row(
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DateTimePill(
+                modifier = Modifier.sheetSharedBounds(SHARED_DATE),
+                iconRes = R.drawable.rounded_calendar_today_24,
+                text = timestamp?.let { FormatUtil.formatDate(it) } ?: stringResource(R.string.transaction_date_today),
+                onClick = {
+                    HapticUtil.performUIHaptic(view)
+                    focusManager.clearFocus()
+                    showDatePicker = true
+                },
+            )
+            DateTimePill(
+                modifier = Modifier.sheetSharedBounds(SHARED_TIME),
+                iconRes = R.drawable.rounded_schedule_24,
+                text = timestamp?.let { FormatUtil.formatTime(context, it) } ?: stringResource(R.string.transaction_time_now),
+                onClick = {
+                    HapticUtil.performUIHaptic(view)
+                    focusManager.clearFocus()
+                    showTimePicker = true
+                },
+            )
+        }
 
-            Row(
+        AnimatedVisibility(
+            visible = isNoteVisible,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clickable(
-                            interactionSource = null,
-                            indication = null,
-                        ) { focusManager.clearFocus() }
-                        .clearAndSetSemantics { contentDescription = amountDescription }
-                        .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RollingText(
-                    text = if (type == TransactionType.DEPOSIT) "+" else "−",
-                    style = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded),
-                    color = accent,
-                )
-                RollingText(
-                    text = amountText.ifEmpty { "0" },
-                    style = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded),
-                    color = if (amountText.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    anchorEnd = false,
-                )
-            }
-
-            // Date and time are separate pills since the date is what usually changes.
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                DateTimePill(
-                    iconRes = R.drawable.rounded_calendar_today_24,
-                    text = timestamp?.let { FormatUtil.formatDate(it) } ?: stringResource(R.string.transaction_date_today),
-                    onClick = {
-                        HapticUtil.performUIHaptic(view)
-                        focusManager.clearFocus()
-                        showDatePicker = true
+                        .sheetSharedBounds(SHARED_NOTE),
+                label = {
+                    Text(stringResource(if (isNoteRequired) R.string.transaction_title else R.string.transaction_note))
+                },
+                isError = isNoteRequired && note.isBlank(),
+                supportingText =
+                    if (isNoteRequired) {
+                        { Text(stringResource(R.string.transaction_title_required)) }
+                    } else {
+                        null
                     },
-                )
-                DateTimePill(
-                    iconRes = R.drawable.rounded_schedule_24,
-                    text = timestamp?.let { FormatUtil.formatTime(context, it) } ?: stringResource(R.string.transaction_time_now),
-                    onClick = {
-                        HapticUtil.performUIHaptic(view)
-                        focusManager.clearFocus()
-                        showTimePicker = true
-                    },
+                singleLine = true,
+                shape = MaterialTheme.shapes.large,
+                keyboardOptions =
+                    KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done,
+                    ),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            )
+        }
+
+        if (typeCategories.isNotEmpty()) {
+            key(type) {
+                CategoryCarousel(
+                    categories = typeCategories,
+                    selectedCategoryId = selectedCategoryId,
+                    onCategorySelected = { pickedCategoryId = it },
                 )
             }
+        }
 
-            AnimatedVisibility(
-                visible = isNoteVisible,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
+        AnimatedVisibility(
+            visible = !isKeyboardVisible,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            DigitKeypad(
+                onDigit = { digit -> updateAmount(if (amountText == "0") digit.toString() else amountText + digit) },
+                onDecimal = { updateAmount(if (amountText.isEmpty()) "0." else "$amountText.") },
+                onBackspace = { amountText = amountText.dropLast(1) },
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TransactionTypeToggle(
+                type = type,
+                onTypeChange = { type = it },
+                height = BOTTOM_ROW_HEIGHT,
+            )
+            Button(
+                onClick = save,
+                enabled = canSave,
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(BOTTOM_ROW_HEIGHT),
             ) {
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text(stringResource(if (isNoteRequired) R.string.transaction_title else R.string.transaction_note))
-                    },
-                    isError = isNoteRequired && note.isBlank(),
-                    supportingText =
-                        if (isNoteRequired) {
-                            { Text(stringResource(R.string.transaction_title_required)) }
-                        } else {
-                            null
-                        },
-                    singleLine = true,
-                    shape = MaterialTheme.shapes.large,
-                    keyboardOptions =
-                        KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Sentences,
-                            imeAction = ImeAction.Done,
-                        ),
-                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_check_24),
+                    contentDescription = stringResource(R.string.action_save),
+                    modifier = Modifier.size(24.dp),
                 )
-            }
-
-            if (typeCategories.isNotEmpty()) {
-                key(type) {
-                    CategoryCarousel(
-                        categories = typeCategories,
-                        selectedCategoryId = selectedCategoryId,
-                        onCategorySelected = { pickedCategoryId = it },
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = !isKeyboardVisible,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                DigitKeypad(
-                    onDigit = { digit -> updateAmount(if (amountText == "0") digit.toString() else amountText + digit) },
-                    onDecimal = { updateAmount(if (amountText.isEmpty()) "0." else "$amountText.") },
-                    onBackspace = { amountText = amountText.dropLast(1) },
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TransactionTypeToggle(
-                    type = type,
-                    onTypeChange = { type = it },
-                    height = BOTTOM_ROW_HEIGHT,
-                )
-                Button(
-                    onClick = save,
-                    enabled = canSave,
-                    shape = MaterialTheme.shapes.extraLarge,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(BOTTOM_ROW_HEIGHT),
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.rounded_check_24),
-                        contentDescription = stringResource(R.string.action_save),
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
             }
         }
     }
@@ -328,7 +309,7 @@ fun AddTransactionSheet(
 }
 
 @Composable
-private fun BalanceChip(
+internal fun BalanceChip(
     balanceCents: Long,
     modifier: Modifier = Modifier,
 ) {
@@ -362,10 +343,12 @@ private fun DateTimePill(
     iconRes: Int,
     text: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     FilledTonalButton(
         onClick = onClick,
         shape = MaterialTheme.shapes.extraLarge,
+        modifier = modifier,
     ) {
         Icon(
             painter = painterResource(id = iconRes),
@@ -376,6 +359,41 @@ private fun DateTimePill(
         Text(text = text, maxLines = 1)
     }
 }
+
+// The sign and every amount character are separate shared elements, keyed by position from the left,
+// so matching digits slide between the details and edit layouts instead of the whole number fading.
+@Composable
+internal fun SharedAmount(
+    sign: String,
+    digits: String,
+    signColor: Color,
+    digitsColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val style = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded)
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        RollingText(
+            text = sign,
+            style = style,
+            color = signColor,
+            slotModifier = { Modifier.sheetSharedElement(SHARED_AMOUNT_SIGN) },
+        )
+        RollingText(
+            text = digits,
+            style = style,
+            color = digitsColor,
+            anchorEnd = false,
+            slotModifier = { slotKey -> Modifier.sheetSharedElement("$SHARED_AMOUNT_CHAR$slotKey") },
+        )
+    }
+}
+
+internal const val SHARED_AMOUNT_SIGN = "amount_sign"
+internal const val SHARED_AMOUNT_CHAR = "amount_char_"
+internal const val SHARED_BALANCE = "balance"
+internal const val SHARED_DATE = "date"
+internal const val SHARED_TIME = "time"
+internal const val SHARED_NOTE = "note"
 
 internal val BOTTOM_ROW_HEIGHT = 56.dp
 

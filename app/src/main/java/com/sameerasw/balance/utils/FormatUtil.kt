@@ -3,6 +3,8 @@ package com.sameerasw.balance.utils
 import android.content.Context
 import android.text.format.DateFormat
 import java.math.BigDecimal
+import java.math.BigInteger
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -53,6 +55,17 @@ object FormatUtil {
         if (input.isBlank() || !AMOUNT_INPUT.matches(input)) return null
         val cents = input.toBigDecimalOrNull()?.movePointRight(2)?.toLong() ?: return null
         return cents.takeIf { it > 0 }
+    }
+
+    // Keypad input shown with the locale's grouping and decimal separator ("1200.5" -> "1,200.5"),
+    // so it lines up character by character with formatAmount() when the sheet morphs between them.
+    fun formatInputForDisplay(input: String): String {
+        if (input.isEmpty()) return "0"
+        val symbols = DecimalFormatSymbols.getInstance(Locale.getDefault())
+        val whole = input.substringBefore('.')
+        val grouped =
+            NumberFormat.getIntegerInstance(Locale.getDefault()).format(whole.toBigIntegerOrNull() ?: BigInteger.ZERO)
+        return if (input.contains('.')) grouped + symbols.decimalSeparator + input.substringAfter('.') else grouped
     }
 
     // Plain keypad text for an amount, without grouping or trailing zeros: 1250 -> "12.5".

@@ -45,6 +45,8 @@ fun RollingText(
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified,
     anchorEnd: Boolean = true,
+    // Extra modifier per character slot, keyed the same way as the slots (used for shared elements).
+    slotModifier: @Composable (slotKey: Int) -> Modifier = { Modifier },
 ) {
     val tracker = remember { DirectionTracker() }
     val rollDown = tracker.update(text)
@@ -94,6 +96,7 @@ fun RollingText(
 
                 AnimatedVisibility(
                     visibleState = visibility,
+                    modifier = slotModifier(slotKey),
                     enter = expandHorizontally(sizeSpring()) + slideInVertically(rollSpring()) { sign * it } + fadeIn(),
                     exit = shrinkHorizontally(sizeSpring()) + slideOutVertically(rollSpring()) { -sign * it } + fadeOut(),
                 ) {
