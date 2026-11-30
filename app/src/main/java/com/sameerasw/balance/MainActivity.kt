@@ -160,6 +160,7 @@ class MainActivity : AppCompatActivity() {
                         AddTransactionSheet(
                             transaction = original,
                             categories = categories,
+                            balanceCents = balanceCents,
                             onDismissRequest = {
                                 viewModel.clearDraft()
                                 showTransactionSheet = false

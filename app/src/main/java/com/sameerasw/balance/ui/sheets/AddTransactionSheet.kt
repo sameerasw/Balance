@@ -25,6 +25,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -78,6 +80,8 @@ fun AddTransactionSheet(
     onDraftChange: (TransactionDraft?) -> Unit = {},
     transaction: Transaction? = null,
     categories: List<Category> = emptyList(),
+    // Live balance including this draft; the header showing it is hidden behind the sheet.
+    balanceCents: Long? = null,
 ) {
     val view = LocalView.current
     val context = LocalContext.current
@@ -158,6 +162,13 @@ fun AddTransactionSheet(
                     .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (balanceCents != null) {
+                BalanceChip(
+                    balanceCents = balanceCents,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                )
+            }
+
             val accent =
                 if (type == TransactionType.DEPOSIT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
 
@@ -313,6 +324,36 @@ fun AddTransactionSheet(
             },
             onDismissRequest = { showTimePicker = false },
         )
+    }
+}
+
+@Composable
+private fun BalanceChip(
+    balanceCents: Long,
+    modifier: Modifier = Modifier,
+) {
+    val label = stringResource(R.string.home_header_caption)
+    Surface(
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        modifier = modifier.semantics(mergeDescendants = true) {},
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                painter = painterResource(id = R.drawable.rounded_payments_24),
+                contentDescription = label,
+                modifier = Modifier.size(16.dp),
+            )
+            RollingText(
+                text = FormatUtil.formatAmount(balanceCents),
+                style = MaterialTheme.typography.labelLarge.copy(fontFamily = GoogleSansFlexRounded),
+            )
+        }
     }
 }
 
