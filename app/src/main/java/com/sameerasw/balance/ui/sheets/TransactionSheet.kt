@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -42,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -64,8 +66,8 @@ import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 enum class TransactionSheetMode {
     DETAILS,
@@ -127,6 +129,9 @@ fun TransactionSheetHost(
         }
     }
 
+    val screenOverlay = remember { mutableStateOf<(@Composable BoxScope.() -> Unit)?>(null) }
+
+    CompositionLocalProvider(LocalScreenOverlaySlot provides screenOverlay) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val maxSheetHeight =
             maxHeight - WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 16.dp
@@ -207,6 +212,10 @@ fun TransactionSheetHost(
                 }
             }
         }
+
+        // Drawn last so it sits above the sheet and covers the whole screen.
+        screenOverlay.value?.invoke(this)
+    }
     }
 }
 

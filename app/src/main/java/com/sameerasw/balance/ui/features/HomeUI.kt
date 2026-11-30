@@ -2,6 +2,7 @@ package com.sameerasw.balance.ui.features
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.combinedClickable
@@ -59,12 +60,14 @@ import com.sameerasw.balance.domain.model.MonthSummary
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
+import com.sameerasw.balance.ui.components.DatePickerCard
+import com.sameerasw.balance.ui.components.MorphOverlay
+import com.sameerasw.balance.ui.components.MorphSource
 import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
 import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.SquiggleDivider
-import com.sameerasw.balance.ui.components.TransactionDatePickerDialog
 import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
@@ -150,8 +153,9 @@ fun HomeScreen(
     val entries = remember(transactions, monthSummaries) { buildChatEntries(transactions, monthSummaries) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    // Set to the tapped chip's time while the jump-to-date picker is open.
-    var jumpPickerFrom by remember { mutableStateOf<Long?>(null) }
+    // The tapped chip's day while the jump-to-date picker is open; the chip morphs into the picker.
+    var jumpFrom by remember { mutableStateOf<LocalDate?>(null) }
+    val jumpTransition = updateTransition(jumpFrom, label = "jump_to_date")
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     // The header's text is centered with empty space below it, so only part of the FAB's height
     // needs reserving for the balance to clear it.
@@ -163,93 +167,103 @@ fun HomeScreen(
     // A reverse-layout LazyColumn rather than a reverse-scrolling Column: shared elements read the
     // lookahead position, which reverse verticalScroll reported wrongly, so the sheet closed into the
     // wrong spot before snapping onto the bubble.
-    LazyColumn(
-        state = listState,
-        modifier =
-            modifier
-                .fillMaxSize()
-                .nestedScroll(headerState.nestedScrollConnection),
-        reverseLayout = true,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset),
-    ) {
-        // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
-        item(key = "header") {
-            PullTitleHeader(
-                title = FormatUtil.formatAmount(balanceCents),
-                caption = stringResource(R.string.home_header_caption),
-                state = headerState,
-                modifier = Modifier.padding(top = BLOCK_GAP),
-                // Settings lives here now that the bottom bar is only the new-transaction buttons.
-                expandedContent = {
-                    OutlinedIconButton(
-                        onClick = {
-                            HapticUtil.performUIHaptic(view)
-                            onSettingsClick()
-                        },
-                        shape = CircleShape,
-                        modifier = Modifier.size(width = 72.dp, height = 40.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.rounded_settings_24),
-                            contentDescription = stringResource(R.string.settings_title),
-                        )
-                    }
-                },
-            )
-        }
-        items(entries.asReversed(), key = { it.key }) { entry ->
-            Box(modifier = Modifier.padding(top = entry.topGap)) {
-                when (entry) {
-                    is ChatEntry.Empty ->
-                        RoundedCardContainer {
-                            IconToggleItem(
-                                iconRes = R.drawable.rounded_history_24,
-                                title = stringResource(R.string.home_empty_title),
-                                description = stringResource(R.string.home_empty_desc),
-                                showToggle = false,
-                            )
-                        }
-
-                    is ChatEntry.Day ->
-                        DateChip(
-                            timestamp = entry.timestamp,
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .nestedScroll(headerState.nestedScrollConnection),
+            reverseLayout = true,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset),
+        ) {
+            // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
+            item(key = "header") {
+                PullTitleHeader(
+                    title = FormatUtil.formatAmount(balanceCents),
+                    caption = stringResource(R.string.home_header_caption),
+                    state = headerState,
+                    modifier = Modifier.padding(top = BLOCK_GAP),
+                    // Settings lives here now that the bottom bar is only the new-transaction buttons.
+                    expandedContent = {
+                        OutlinedIconButton(
                             onClick = {
                                 HapticUtil.performUIHaptic(view)
-                                jumpPickerFrom = entry.timestamp
+                                onSettingsClick()
                             },
-                        )
+                            shape = CircleShape,
+                            modifier = Modifier.size(width = 72.dp, height = 40.dp),
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.rounded_settings_24),
+                                contentDescription = stringResource(R.string.settings_title),
+                            )
+                        }
+                    },
+                )
+            }
+            items(entries.asReversed(), key = { it.key }) { entry ->
+                Box(modifier = Modifier.padding(top = entry.topGap)) {
+                    when (entry) {
+                        is ChatEntry.Empty ->
+                            RoundedCardContainer {
+                                IconToggleItem(
+                                    iconRes = R.drawable.rounded_history_24,
+                                    title = stringResource(R.string.home_empty_title),
+                                    description = stringResource(R.string.home_empty_desc),
+                                    showToggle = false,
+                                )
+                            }
 
-                    is ChatEntry.MonthStart -> MonthStartDivider(entry.month)
+                        is ChatEntry.Day ->
+                            DateChip(
+                                timestamp = entry.timestamp,
+                                day = entry.date,
+                                jumpTransition = jumpTransition,
+                                onClick = {
+                                    HapticUtil.performUIHaptic(view)
+                                    jumpFrom = entry.date
+                                },
+                            )
 
-                    is ChatEntry.Bubble ->
-                        TransactionBubble(
-                            transaction = entry.transaction,
-                            category = entry.transaction.categoryId?.let { categoriesById[it] },
-                            showTime = showTime,
-                            sheetTransition = sheetTransition,
-                            onClick = { onTransactionClick(entry.transaction) },
-                            onLongClick = { onTransactionLongClick(entry.transaction) },
-                        )
+                        is ChatEntry.MonthStart -> MonthStartDivider(entry.month)
 
-                    is ChatEntry.Totals -> MonthTotals(monthInCents = entry.summary.inCents, monthOutCents = entry.summary.outCents)
+                        is ChatEntry.Bubble ->
+                            TransactionBubble(
+                                transaction = entry.transaction,
+                                category = entry.transaction.categoryId?.let { categoriesById[it] },
+                                showTime = showTime,
+                                sheetTransition = sheetTransition,
+                                onClick = { onTransactionClick(entry.transaction) },
+                                onLongClick = { onTransactionLongClick(entry.transaction) },
+                            )
 
-                    is ChatEntry.EndBalance -> MonthEndBalance(entry.summary)
+                        is ChatEntry.Totals -> MonthTotals(monthInCents = entry.summary.inCents, monthOutCents = entry.summary.outCents)
+
+                        is ChatEntry.EndBalance -> MonthEndBalance(entry.summary)
+                    }
                 }
             }
         }
-    }
 
-    jumpPickerFrom?.let { from ->
-        TransactionDatePickerDialog(
-            initialMillis = from,
-            onConfirm = { picked ->
-                jumpPickerFrom = null
-                val target = Instant.ofEpochMilli(picked).atZone(ZoneId.systemDefault()).toLocalDate()
-                val index = indexOfClosestDay(entries, target)
-                if (index != null) scope.launch { listState.animateScrollToItem(index) }
-            },
-            onDismissRequest = { jumpPickerFrom = null },
-        )
+        MorphOverlay(
+            transition = jumpTransition,
+            sharedKey = { day -> "jump_$day" },
+            shape = MaterialTheme.shapes.extraLarge,
+            onDismiss = { jumpFrom = null },
+        ) { day, cardModifier ->
+            DatePickerCard(
+                initialMillis = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                onConfirm = { picked ->
+                    jumpFrom = null
+                    val target = Instant.ofEpochMilli(picked).atZone(ZoneId.systemDefault()).toLocalDate()
+                    val index = indexOfClosestDay(entries, target)
+                    if (index != null) scope.launch { listState.animateScrollToItem(index) }
+                },
+                onDismiss = { jumpFrom = null },
+                modifier = cardModifier,
+            )
+        }
     }
 }
 
@@ -558,6 +572,8 @@ private fun TransactionTime(timestamp: Long) {
 @Composable
 private fun DateChip(
     timestamp: Long,
+    day: LocalDate,
+    jumpTransition: Transition<LocalDate?>,
     onClick: () -> Unit,
 ) {
     Box(
@@ -567,17 +583,26 @@ private fun DateChip(
                 .padding(bottom = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            onClick = onClick,
+        // Grows into the jump-to-date picker and shrinks back when it closes.
+        MorphSource(
+            transition = jumpTransition,
+            id = day,
+            sharedKey = "jump_$day",
             shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ) {
-            Text(
-                text = FormatUtil.formatDate(timestamp),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            )
+        ) { chipModifier ->
+            Surface(
+                onClick = onClick,
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                modifier = chipModifier,
+            ) {
+                Text(
+                    text = FormatUtil.formatDate(timestamp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }

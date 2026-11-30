@@ -5,7 +5,9 @@ import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -16,6 +18,10 @@ import androidx.compose.ui.layout.ContentScale
 // share elements. Outside that both are null and the modifiers below do nothing.
 val LocalSheetSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }
 val LocalSheetAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+// Lets content inside the sheet draw something over the whole screen, above the sheet: a picker
+// opened from the sheet dims everything this way rather than only the sheet's own area.
+val LocalScreenOverlaySlot = compositionLocalOf<MutableState<(@Composable BoxScope.() -> Unit)?>?> { null }
 
 private val SheetBoundsTransform =
     BoundsTransform { _: Rect, _: Rect ->
