@@ -20,10 +20,25 @@ android {
     }
 
     buildTypes {
+//        optimized dev build
+//           debug {
+//              isMinifyEnabled = true
+//              isShrinkResources = true
+//              isDebuggable = false
+//              proguardFiles(
+//                  getDefaultProguardFile("proguard-android-optimize.txt"),
+//                  "proguard-rules.pro"
+//              )
+//           }
+//        end
+
         release {
-            optimization {
-                enable = false
-            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
     compileOptions {
