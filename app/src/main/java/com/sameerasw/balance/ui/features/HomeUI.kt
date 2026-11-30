@@ -39,6 +39,7 @@ import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
+import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
@@ -193,7 +194,7 @@ fun TransactionBubble(
                     Text(
                         text = category.name,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = readablePastel(category.pastelColor),
                         maxLines = 1,
                     )
                 }
@@ -233,10 +234,12 @@ private fun TransactionAvatar(category: Category?) {
     }
 }
 
-// Pastel green / red; on light backgrounds the pastels are too faint, so a richer shade is used.
 @Composable
-private fun amountColor(isDeposit: Boolean): Color {
-    val pastel = if (isDeposit) PASTEL_GREEN else PASTEL_RED
+private fun amountColor(isDeposit: Boolean): Color = readablePastel(if (isDeposit) PASTEL_GREEN else PASTEL_RED)
+
+// Pastels read well on dark bubbles but are too faint on light ones, so a richer shade is used there.
+@Composable
+private fun readablePastel(pastel: Color): Color {
     val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return if (isDarkSurface) pastel else ColorUtil.toRichColor(pastel)
 }
