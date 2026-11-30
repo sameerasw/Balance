@@ -37,7 +37,7 @@ fun HelpBottomSheet(onDismissRequest: () -> Unit) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
-    BalanceBottomSheetContainer(
+    BalanceBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
     ) {

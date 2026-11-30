@@ -154,7 +154,7 @@ fun EditFieldBottomSheet(
         )
     }
 
-    BalanceBottomSheetContainer(
+    BalanceBottomSheet(
         onDismissRequest = onDismissRequest,
     ) {
         Column(

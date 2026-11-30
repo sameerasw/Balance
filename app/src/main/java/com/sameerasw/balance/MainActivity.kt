@@ -3,7 +3,6 @@ package com.sameerasw.balance
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -23,8 +22,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,13 +43,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BalanceFloatingToolbar
 import com.sameerasw.balance.ui.components.ToolbarItem
 import com.sameerasw.balance.ui.features.ActivityScreen
 import com.sameerasw.balance.ui.features.HomeScreen
+import com.sameerasw.balance.ui.features.SettingsScreen
 import com.sameerasw.balance.ui.modifiers.BlurDirection
 import com.sameerasw.balance.ui.modifiers.progressiveBlur
+import com.sameerasw.balance.ui.sheets.AddTransactionSheet
 import com.sameerasw.balance.ui.theme.BalanceTheme
 import com.sameerasw.balance.utils.HapticUtil
 import com.sameerasw.balance.utils.setupEdgeToEdge
@@ -100,6 +102,10 @@ class MainActivity : AppCompatActivity() {
 
             val isPitchBlackThemeEnabled by viewModel.isPitchBlackThemeEnabled
             val isBlurEnabled by viewModel.isBlurEnabled
+            val balanceCents by viewModel.balanceCents
+            val monthInCents by viewModel.monthInCents
+            val monthOutCents by viewModel.monthOutCents
+            var showAddTransactionSheet by remember { mutableStateOf(false) }
 
             val entranceProgress = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
@@ -114,7 +120,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
-            val pagerState = rememberPagerState(pageCount = { 2 })
+            val pagerState = rememberPagerState(pageCount = { 3 })
 
             LaunchedEffect(pagerState) {
                 var isFirst = true
@@ -134,6 +140,11 @@ class MainActivity : AppCompatActivity() {
                         iconRes = R.drawable.rounded_receipt_long_24,
                         labelRes = R.string.nav_activity,
                         onClick = { scope.launch { pagerState.animateScrollToPage(1, animationSpec = tween(300)) } },
+                    ),
+                    ToolbarItem(
+                        iconRes = R.drawable.rounded_settings_24,
+                        labelRes = R.string.settings_title,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(2, animationSpec = tween(300)) } },
                     ),
                 )
 
@@ -175,25 +186,38 @@ class MainActivity : AppCompatActivity() {
                             verticalAlignment = Alignment.Top,
                         ) { page ->
                             when (page) {
-                                0 -> HomeScreen()
-                                else -> ActivityScreen()
+                                0 -> HomeScreen(balanceCents = balanceCents)
+                                1 ->
+                                    ActivityScreen(
+                                        monthInCents = monthInCents,
+                                        monthOutCents = monthOutCents,
+                                        transactions = viewModel.transactions,
+                                    )
+                                else -> SettingsScreen(viewModel = viewModel)
                             }
                         }
 
                         BalanceFloatingToolbar(
                             items = toolbarItems,
                             selectedIndex = pagerState.currentPage,
-                            fabIconRes = R.drawable.rounded_settings_24,
-                            fabAction = {
-                                context.startActivity(Intent(context, SettingsActivity::class.java))
-                            },
-                            fabContentDescription = stringResource(R.string.action_settings),
+                            fabIconRes = R.drawable.rounded_add_24,
+                            fabAction = { showAddTransactionSheet = true },
+                            fabContentDescription = stringResource(R.string.transaction_new_title),
                             modifier =
                                 Modifier
                                     .align(Alignment.BottomCenter)
                                     .offset { IntOffset(0, toolbarOffsetY.toInt()) }
                                     .graphicsLayer { alpha = entranceProgress.value }
                                     .zIndex(1f),
+                        )
+                    }
+
+                    if (showAddTransactionSheet) {
+                        AddTransactionSheet(
+                            onDismissRequest = { showAddTransactionSheet = false },
+                            onSave = { type, amountCents, note ->
+                                viewModel.addTransaction(type, amountCents, note)
+                            },
                         )
                     }
                 }

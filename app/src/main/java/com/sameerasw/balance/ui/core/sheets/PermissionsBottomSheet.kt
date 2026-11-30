@@ -34,7 +34,7 @@ fun PermissionsBottomSheet(
     featureTitle: String,
     permissions: List<PermissionItem>,
 ) {
-    BalanceBottomSheetContainer(
+    BalanceBottomSheet(
         onDismissRequest = onDismissRequest,
     ) {
         Column(

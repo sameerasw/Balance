@@ -10,23 +10,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
+import com.sameerasw.balance.domain.model.Transaction
+import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.PullTitleText
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
+import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.FormatUtil
 
 @Composable
@@ -71,12 +79,12 @@ fun SectionLabel(text: String) {
 }
 
 @Composable
-fun HomeScreen(balance: Double = 0.0) {
+fun HomeScreen(balanceCents: Long) {
     val headerState = rememberPullTitleHeaderState()
 
     ScreenColumn(nestedScrollConnection = headerState.nestedScrollConnection) {
         PullTitleHeader(
-            title = FormatUtil.formatAmount(balance),
+            title = FormatUtil.formatAmount(balanceCents),
             caption = stringResource(R.string.home_header_caption),
             state = headerState,
         )
@@ -96,8 +104,9 @@ fun HomeScreen(balance: Double = 0.0) {
 
 @Composable
 fun ActivityScreen(
-    moneyIn: Double = 0.0,
-    moneyOut: Double = 0.0,
+    monthInCents: Long,
+    monthOutCents: Long,
+    transactions: List<Transaction>,
 ) {
     val headerState = rememberPullTitleHeaderState()
 
@@ -107,12 +116,12 @@ fun ActivityScreen(
             state = headerState,
         ) { style ->
             PullTitleText(
-                text = "+" + FormatUtil.formatAmount(moneyIn),
+                text = "+" + FormatUtil.formatAmount(monthInCents),
                 style = style,
                 color = MaterialTheme.colorScheme.primary,
             )
             PullTitleText(
-                text = "−" + FormatUtil.formatAmount(moneyOut),
+                text = "−" + FormatUtil.formatAmount(monthOutCents),
                 style = style,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -121,12 +130,61 @@ fun ActivityScreen(
         SectionLabel(stringResource(R.string.activity_section_recent))
 
         RoundedCardContainer {
-            IconToggleItem(
-                iconRes = R.drawable.rounded_history_24,
-                title = stringResource(R.string.activity_empty_title),
-                description = stringResource(R.string.activity_empty_desc),
-                showToggle = false,
-            )
+            if (transactions.isEmpty()) {
+                IconToggleItem(
+                    iconRes = R.drawable.rounded_history_24,
+                    title = stringResource(R.string.activity_empty_title),
+                    description = stringResource(R.string.activity_empty_desc),
+                    showToggle = false,
+                )
+            } else {
+                transactions.forEach { transaction ->
+                    TransactionItem(transaction)
+                }
+            }
         }
     }
+}
+
+@Composable
+fun TransactionItem(transaction: Transaction) {
+    val isDeposit = transaction.type == TransactionType.DEPOSIT
+    val accent = if (isDeposit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+
+    ListItem(
+        leadingContent = {
+            Icon(
+                painter = painterResource(id = if (isDeposit) R.drawable.rounded_add_24 else R.drawable.rounded_remove_24),
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(24.dp),
+            )
+        },
+        headlineContent = {
+            Text(
+                text =
+                    transaction.note.ifBlank {
+                        stringResource(if (isDeposit) R.string.transaction_type_deposit else R.string.transaction_type_withdraw)
+                    },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        },
+        supportingContent = {
+            Text(
+                text = FormatUtil.formatDateTime(transaction.timestamp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        trailingContent = {
+            Text(
+                text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(transaction.amountCents),
+                style = MaterialTheme.typography.titleMedium.copy(fontFamily = GoogleSansFlexRounded),
+                color = accent,
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+    )
 }

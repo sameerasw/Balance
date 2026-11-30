@@ -1,0 +1,17 @@
+package com.sameerasw.balance.domain.model
+
+enum class TransactionType {
+    DEPOSIT,
+    WITHDRAWAL,
+}
+
+data class Transaction(
+    val id: Long,
+    val type: TransactionType,
+    val amountCents: Long,
+    val note: String,
+    val timestamp: Long,
+) {
+    val signedAmountCents: Long
+        get() = if (type == TransactionType.DEPOSIT) amountCents else -amountCents
+}
