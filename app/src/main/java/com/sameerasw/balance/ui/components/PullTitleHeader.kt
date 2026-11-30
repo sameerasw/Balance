@@ -42,6 +42,8 @@ class PullTitleHeaderState(
     val maxHeight: Dp,
     private val density: Density,
     private val view: View,
+    // For a header at the bottom of a bottom-up list: pulling up expands it, scrolling down collapses it.
+    private val fromBottom: Boolean = false,
 ) {
     var height by mutableStateOf(minHeight)
         private set
@@ -49,18 +51,21 @@ class PullTitleHeaderState(
     val fraction: Float
         get() = ((height - minHeight) / (maxHeight - minHeight)).coerceIn(0f, 1f)
 
+    // Deltas are screen-space; flipping them for a bottom header lets one set of rules serve both.
+    private val direction = if (fromBottom) -1f else 1f
+
     val nestedScrollConnection =
         object : NestedScrollConnection {
             override fun onPreScroll(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                val delta = available.y
+                val delta = available.y * direction
                 if (delta < 0 && height > minHeight) {
                     val oldHeight = height
                     height = with(density) { (oldHeight.toPx() + delta).toDp() }.coerceAtLeast(minHeight)
                     val consumed = oldHeight - height
-                    return Offset(0f, with(density) { -consumed.toPx() })
+                    return Offset(0f, with(density) { -consumed.toPx() } * direction)
                 }
                 return Offset.Zero
             }
@@ -70,7 +75,7 @@ class PullTitleHeaderState(
                 available: Offset,
                 source: NestedScrollSource,
             ): Offset {
-                val delta = available.y
+                val delta = available.y * direction
                 if (delta > 0 && source == NestedScrollSource.UserInput) {
                     val oldHeight = height
                     height = with(density) { (oldHeight.toPx() + delta).toDp() }.coerceAtMost(maxHeight)
@@ -78,7 +83,7 @@ class PullTitleHeaderState(
                         HapticUtil.performLightHaptic(view)
                     }
                     val produced = height - oldHeight
-                    return Offset(0f, with(density) { produced.toPx() })
+                    return Offset(0f, with(density) { produced.toPx() } * direction)
                 }
                 return Offset.Zero
             }
@@ -89,11 +94,12 @@ class PullTitleHeaderState(
 fun rememberPullTitleHeaderState(
     minHeight: Dp = 140.dp,
     maxHeight: Dp = 320.dp,
+    fromBottom: Boolean = false,
 ): PullTitleHeaderState {
     val density = LocalDensity.current
     val view = LocalView.current
-    return remember(minHeight, maxHeight) {
-        PullTitleHeaderState(minHeight, maxHeight, density, view)
+    return remember(minHeight, maxHeight, fromBottom) {
+        PullTitleHeaderState(minHeight, maxHeight, density, view, fromBottom)
     }
 }
 

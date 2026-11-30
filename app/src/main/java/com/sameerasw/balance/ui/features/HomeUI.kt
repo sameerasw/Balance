@@ -2,6 +2,7 @@ package com.sameerasw.balance.ui.features
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,18 +100,13 @@ fun HomeScreen(
     onTransactionLongClick: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val headerState = rememberPullTitleHeaderState()
+    val headerState = rememberPullTitleHeaderState(fromBottom = true)
 
-    ScreenColumn(
+    // Laid out like a chat: oldest at the top, newest just above the balance header at the bottom.
+    ChatColumn(
         modifier = modifier,
         nestedScrollConnection = headerState.nestedScrollConnection,
     ) {
-        PullTitleHeader(
-            title = FormatUtil.formatAmount(balanceCents),
-            caption = stringResource(R.string.home_header_caption),
-            state = headerState,
-        )
-
         if (transactions.isEmpty()) {
             RoundedCardContainer {
                 IconToggleItem(
@@ -122,7 +119,8 @@ fun HomeScreen(
         } else {
             val categoriesById = categories.associateBy { it.id }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                transactions.forEach { transaction ->
+                // The list comes newest first; a chat reads oldest to newest downwards.
+                transactions.asReversed().forEach { transaction ->
                     TransactionBubble(
                         transaction = transaction,
                         category = transaction.categoryId?.let { categoriesById[it] },
@@ -130,6 +128,50 @@ fun HomeScreen(
                     )
                 }
             }
+        }
+
+        PullTitleHeader(
+            title = FormatUtil.formatAmount(balanceCents),
+            caption = stringResource(R.string.home_header_caption),
+            state = headerState,
+        )
+    }
+}
+
+// Bottom-anchored scrolling column: it opens scrolled to the end, and content shorter than the
+// screen sits at the bottom instead of the top.
+@Composable
+private fun ChatColumn(
+    nestedScrollConnection: NestedScrollConnection,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // Measured outside the scroll: inside it the height is unbounded.
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val viewportHeight = maxHeight
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .nestedScroll(nestedScrollConnection)
+                    .verticalScroll(rememberScrollState(), reverseScrolling = true)
+                    .heightIn(min = viewportHeight)
+                    .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
+        ) {
+            Spacer(
+                modifier =
+                    Modifier.height(
+                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
+                    ),
+            )
+            content()
+            Spacer(
+                modifier =
+                    Modifier.height(
+                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    ),
+            )
         }
     }
 }
