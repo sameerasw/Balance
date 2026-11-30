@@ -61,4 +61,4 @@ fun BlurredScreen(
     }
 }
 
-private val BOTTOM_BLUR_EXTRA = 48.dp
+private val BOTTOM_BLUR_EXTRA = 96.dp

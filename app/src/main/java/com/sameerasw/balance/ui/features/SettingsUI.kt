@@ -23,7 +23,6 @@ import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.core.sheets.HelpBottomSheet
 import com.sameerasw.balance.ui.sheets.CategorySheet
-import com.sameerasw.balance.ui.sheets.ReorderCategoriesSheet
 import com.sameerasw.balance.viewmodels.MainViewModel
 
 @Composable
@@ -42,7 +41,6 @@ fun SettingsScreen(
     var showHelpSheet by remember { mutableStateOf(false) }
     val categories by viewModel.categories
     var categorySheet by remember { mutableStateOf<CategorySheetTarget?>(null) }
-    var reorderType by remember { mutableStateOf<TransactionType?>(null) }
 
     // Wait for the type lists so the screen doesn't lay out without them and then jump down.
     val areCategoriesLoaded by viewModel.areCategoriesLoaded
@@ -62,7 +60,7 @@ fun SettingsScreen(
                     categories = categories.filter { it.type == type },
                     onCategoryClick = { categorySheet = CategorySheetTarget(it, it.type) },
                     onAddClick = { categorySheet = CategorySheetTarget(null, type) },
-                    onReorderClick = { reorderType = type },
+                    onReorder = viewModel::reorderCategories,
                 )
             }
 
@@ -152,15 +150,6 @@ fun SettingsScreen(
 
     if (showHelpSheet) {
         HelpBottomSheet(onDismissRequest = { showHelpSheet = false })
-    }
-
-    reorderType?.let { type ->
-        ReorderCategoriesSheet(
-            title = stringResource(type.sectionTitleRes()),
-            categories = categories.filter { it.type == type },
-            onReorder = viewModel::reorderCategories,
-            onDismissRequest = { reorderType = null },
-        )
     }
 
     categorySheet?.let { target ->
