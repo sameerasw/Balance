@@ -1,0 +1,14 @@
+<!-- Notification icon: the logo in white, cropped from the 108 launcher canvas and centred. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="68"
+    android:viewportHeight="68">
+    <group
+        android:translateX="-20"
+        android:translateY="-19.5">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M75.2031,56.4072C81.1658,56.4072 85.9999,61.2404 86,67.2031C86,73.1659 81.1659,78 75.2031,78H25C23.3431,78 22,76.6569 22,75V59.4072C22,57.7504 23.3431,56.4072 25,56.4072H75.2031ZM75.2031,29C81.1659,29 86,33.8341 86,39.7969C85.9999,45.7596 81.1658,50.5928 75.2031,50.5928H25C23.3431,50.5928 22,49.2496 22,47.5928V32C22,30.3431 23.3431,29 25,29H75.2031Z" />
+    </group>
+</vector>
