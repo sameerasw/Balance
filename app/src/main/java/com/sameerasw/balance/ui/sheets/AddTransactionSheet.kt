@@ -11,13 +11,16 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +41,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -54,6 +58,8 @@ import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryCarousel
+import com.sameerasw.balance.ui.components.TransactionDatePickerDialog
+import com.sameerasw.balance.ui.components.TransactionTimePickerDialog
 import com.sameerasw.balance.ui.components.DigitKeypad
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.TransactionTypeToggle
@@ -66,17 +72,22 @@ import kotlinx.coroutines.launch
 @Composable
 fun AddTransactionSheet(
     onDismissRequest: () -> Unit,
-    onSave: (type: TransactionType, amountCents: Long, note: String, categoryId: Long?) -> Unit,
+    // timestamp is null for a new transaction left on "now", so it is stamped at save time.
+    onSave: (type: TransactionType, amountCents: Long, note: String, categoryId: Long?, timestamp: Long?) -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit = {},
     transaction: Transaction? = null,
     categories: List<Category> = emptyList(),
 ) {
     val view = LocalView.current
+    val context = LocalContext.current
     var type by remember { mutableStateOf(transaction?.type ?: TransactionType.WITHDRAWAL) }
     var amountText by remember { mutableStateOf(transaction?.let { FormatUtil.amountToInput(it.amountCents) } ?: "") }
     var note by remember { mutableStateOf(transaction?.note ?: "") }
     // Kept per sheet rather than per type, so flipping + / − and back restores the pick.
     var pickedCategoryId by remember { mutableStateOf(transaction?.categoryId) }
+    var timestamp by remember { mutableStateOf(transaction?.timestamp) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
     val typeCategories = categories.filter { it.type == type }
     val selectedCategoryId = pickedCategoryId?.takeIf { id -> typeCategories.any { it.id == id } }
     val amountCents = FormatUtil.parseAmountToCents(amountText)
@@ -110,7 +121,7 @@ fun AddTransactionSheet(
     val save = {
         if (amountCents != null) {
             HapticUtil.performVirtualKeyHaptic(view)
-            onSave(type, amountCents, note.trim(), selectedCategoryId)
+            onSave(type, amountCents, note.trim(), selectedCategoryId, timestamp)
             close()
         }
     }
@@ -157,6 +168,31 @@ fun AddTransactionSheet(
                     style = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded),
                     color = if (amountText.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     anchorEnd = false,
+                )
+            }
+
+            // Date and time are separate pills since the date is what usually changes.
+            Row(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                DateTimePill(
+                    iconRes = R.drawable.rounded_calendar_today_24,
+                    text = timestamp?.let { FormatUtil.formatDate(it) } ?: stringResource(R.string.transaction_date_today),
+                    onClick = {
+                        HapticUtil.performUIHaptic(view)
+                        focusManager.clearFocus()
+                        showDatePicker = true
+                    },
+                )
+                DateTimePill(
+                    iconRes = R.drawable.rounded_schedule_24,
+                    text = timestamp?.let { FormatUtil.formatTime(context, it) } ?: stringResource(R.string.transaction_time_now),
+                    onClick = {
+                        HapticUtil.performUIHaptic(view)
+                        focusManager.clearFocus()
+                        showTimePicker = true
+                    },
                 )
             }
 
@@ -233,6 +269,48 @@ fun AddTransactionSheet(
                 }
             }
         }
+    }
+
+    if (showDatePicker) {
+        TransactionDatePickerDialog(
+            initialMillis = timestamp ?: System.currentTimeMillis(),
+            onConfirm = {
+                timestamp = it
+                showDatePicker = false
+            },
+            onDismissRequest = { showDatePicker = false },
+        )
+    }
+
+    if (showTimePicker) {
+        TransactionTimePickerDialog(
+            initialMillis = timestamp ?: System.currentTimeMillis(),
+            onConfirm = {
+                timestamp = it
+                showTimePicker = false
+            },
+            onDismissRequest = { showTimePicker = false },
+        )
+    }
+}
+
+@Composable
+private fun DateTimePill(
+    iconRes: Int,
+    text: String,
+    onClick: () -> Unit,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = text, maxLines = 1)
     }
 }
 

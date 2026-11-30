@@ -162,11 +162,11 @@ class MainActivity : AppCompatActivity() {
                                 showTransactionSheet = false
                             },
                             onDraftChange = viewModel::updateDraft,
-                            onSave = { type, amountCents, note, categoryId ->
+                            onSave = { type, amountCents, note, categoryId, timestamp ->
                                 if (original != null) {
-                                    viewModel.updateTransaction(original, type, amountCents, note, categoryId)
+                                    viewModel.updateTransaction(original, type, amountCents, note, categoryId, timestamp)
                                 } else {
-                                    viewModel.addTransaction(type, amountCents, note, categoryId)
+                                    viewModel.addTransaction(type, amountCents, note, categoryId, timestamp)
                                 }
                             },
                         )

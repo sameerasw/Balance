@@ -13,7 +13,10 @@
     <string name="transaction_amount">Amount</string>
     <string name="transaction_note">Note</string>
     <string name="keypad_backspace">Delete</string>
+    <string name="transaction_date_today">Today</string>
+    <string name="transaction_time_now">Now</string>
     <string name="action_edit">Edit</string>
+    <string name="action_done">Done</string>
     <string name="action_delete">Delete</string>
 
     <string name="settings_section_deposit_types">Money in types</string>

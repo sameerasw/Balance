@@ -89,25 +89,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         amountCents: Long,
         note: String,
         categoryId: Long?,
+        timestamp: Long?,
     ) {
         if (draft.value != null) isDraftCommitted = true
         viewModelScope.launch {
-            transactionRepository.addTransaction(type, amountCents, note, categoryId)
+            transactionRepository.addTransaction(
+                type = type,
+                amountCents = amountCents,
+                note = note,
+                categoryId = categoryId,
+                timestamp = timestamp ?: System.currentTimeMillis(),
+            )
         }
     }
 
-    // Keeps the original timestamp so an edited transaction stays in its place in the list.
+    // Keeps the original timestamp unless a new date and time was picked.
     fun updateTransaction(
         original: Transaction,
         type: TransactionType,
         amountCents: Long,
         note: String,
         categoryId: Long?,
+        timestamp: Long?,
     ) {
         isDraftCommitted = true
         viewModelScope.launch {
             transactionRepository.updateTransaction(
-                original.copy(type = type, amountCents = amountCents, note = note, categoryId = categoryId),
+                original.copy(
+                    type = type,
+                    amountCents = amountCents,
+                    note = note,
+                    categoryId = categoryId,
+                    timestamp = timestamp ?: original.timestamp,
+                ),
             )
         }
     }

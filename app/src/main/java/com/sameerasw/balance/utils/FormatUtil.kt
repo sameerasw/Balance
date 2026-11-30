@@ -17,19 +17,26 @@ object FormatUtil {
             maximumFractionDigits = 2
         }.format(BigDecimal.valueOf(amountCents, 2))
 
-    // Date reads like "20th Nov, Mon"; the time follows the device's 12/24-hour setting.
     fun formatDateTime(
         context: Context,
         timestamp: Long,
-    ): String {
+    ): String = "${formatDate(timestamp)} · ${formatTime(context, timestamp)}"
+
+    // Reads like "20th Nov, Mon".
+    fun formatDate(timestamp: Long): String {
         val locale = Locale.getDefault()
         val dateTime = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
         val day = dateTime.dayOfMonth
         val month = dateTime.format(DateTimeFormatter.ofPattern("MMM", locale))
         val weekday = dateTime.format(DateTimeFormatter.ofPattern("EEE", locale))
-        val time = DateFormat.getTimeFormat(context).format(Date(timestamp))
-        return "${day}${ordinalSuffix(day, locale)} $month, $weekday · $time"
+        return "${day}${ordinalSuffix(day, locale)} $month, $weekday"
     }
+
+    // Follows the device's 12/24-hour setting.
+    fun formatTime(
+        context: Context,
+        timestamp: Long,
+    ): String = DateFormat.getTimeFormat(context).format(Date(timestamp))
 
     // English ordinals only; other languages get the plain day number.
     private fun ordinalSuffix(
