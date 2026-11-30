@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sameerasw.balance.utils.HapticUtil
@@ -42,6 +44,7 @@ fun <T> SegmentedPicker(
     cornerShape: CornerSize = MaterialTheme.shapes.extraSmall.bottomEnd,
     containerColor: Color = MaterialTheme.colorScheme.surfaceBright,
     contentPadding: PaddingValues = PaddingValues(10.dp),
+    buttonHeight: Dp = Dp.Unspecified,
 ) {
     val view = LocalView.current
 
@@ -68,6 +71,7 @@ fun <T> SegmentedPicker(
                     modifier =
                         Modifier
                             .fillMaxWidth()
+                            .then(if (buttonHeight != Dp.Unspecified) Modifier.height(buttonHeight) else Modifier)
                             .semantics { role = Role.RadioButton },
                     shapes =
                         when (index) {

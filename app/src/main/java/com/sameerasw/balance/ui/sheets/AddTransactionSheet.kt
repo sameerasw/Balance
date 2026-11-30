@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -193,12 +194,16 @@ fun AddTransactionSheet(
                     modifier = Modifier.width(132.dp),
                     containerColor = Color.Transparent,
                     contentPadding = PaddingValues(0.dp),
+                    buttonHeight = BOTTOM_ROW_HEIGHT,
                 )
                 Button(
                     onClick = save,
                     enabled = amountCents != null,
                     shape = MaterialTheme.shapes.extraLarge,
-                    modifier = Modifier.weight(1f),
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .height(BOTTOM_ROW_HEIGHT),
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.rounded_check_24),
@@ -210,6 +215,8 @@ fun AddTransactionSheet(
         }
     }
 }
+
+private val BOTTOM_ROW_HEIGHT = 56.dp
 
 private fun TransactionType.labelRes(): Int =
     when (this) {
