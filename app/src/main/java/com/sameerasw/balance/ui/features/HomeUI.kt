@@ -7,36 +7,39 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
+import com.sameerasw.balance.ui.components.PullTitleHeader
+import com.sameerasw.balance.ui.components.PullTitleText
+import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
-import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
+import com.sameerasw.balance.utils.FormatUtil
 
 @Composable
 fun ScreenColumn(
     modifier: Modifier = Modifier,
+    nestedScrollConnection: NestedScrollConnection? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier =
             modifier
                 .fillMaxSize()
+                .then(if (nestedScrollConnection != null) Modifier.nestedScroll(nestedScrollConnection) else Modifier)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -68,47 +71,15 @@ fun SectionLabel(text: String) {
 }
 
 @Composable
-fun HomeScreen() {
-    ScreenColumn {
-        Column(modifier = Modifier.padding(start = 8.dp, top = 32.dp, bottom = 8.dp)) {
-            Text(
-                text = stringResource(R.string.home_title),
-                style = MaterialTheme.typography.displaySmall.copy(fontFamily = GoogleSansFlexRounded),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(R.string.home_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+fun HomeScreen(balance: Double = 0.0) {
+    val headerState = rememberPullTitleHeaderState()
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors =
-                CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-        ) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                Text(
-                    text = stringResource(R.string.home_total_balance),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "0.00",
-                    style =
-                        TextStyle(
-                            fontFamily = GoogleSansFlexRounded,
-                            fontSize = MaterialTheme.typography.displayMedium.fontSize,
-                            lineHeight = MaterialTheme.typography.displayMedium.lineHeight,
-                        ),
-                )
-            }
-        }
+    ScreenColumn(nestedScrollConnection = headerState.nestedScrollConnection) {
+        PullTitleHeader(
+            title = FormatUtil.formatAmount(balance),
+            caption = stringResource(R.string.home_header_caption),
+            state = headerState,
+        )
 
         SectionLabel(stringResource(R.string.home_section_accounts))
 
@@ -124,14 +95,30 @@ fun HomeScreen() {
 }
 
 @Composable
-fun ActivityScreen() {
-    ScreenColumn {
-        Text(
-            text = stringResource(R.string.nav_activity),
-            style = MaterialTheme.typography.displaySmall.copy(fontFamily = GoogleSansFlexRounded),
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 8.dp, top = 32.dp, bottom = 8.dp),
-        )
+fun ActivityScreen(
+    moneyIn: Double = 0.0,
+    moneyOut: Double = 0.0,
+) {
+    val headerState = rememberPullTitleHeaderState()
+
+    ScreenColumn(nestedScrollConnection = headerState.nestedScrollConnection) {
+        PullTitleHeader(
+            caption = stringResource(R.string.nav_activity),
+            state = headerState,
+        ) { style ->
+            PullTitleText(
+                text = "+" + FormatUtil.formatAmount(moneyIn),
+                style = style,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            PullTitleText(
+                text = "−" + FormatUtil.formatAmount(moneyOut),
+                style = style,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+
+        SectionLabel(stringResource(R.string.activity_section_recent))
 
         RoundedCardContainer {
             IconToggleItem(

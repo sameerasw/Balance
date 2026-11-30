@@ -3,14 +3,13 @@
     <string name="app_developer_name">sameerasw.com</string>
     <string name="app_description">Keep track of your bank balances.</string>
 
-    <string name="home_title">Balance</string>
-    <string name="home_subtitle">Your accounts at a glance</string>
-    <string name="home_total_balance">Total balance</string>
+    <string name="home_header_caption">Balance</string>
     <string name="home_section_accounts">Accounts</string>
     <string name="home_empty_accounts_title">No accounts yet</string>
     <string name="home_empty_accounts_desc">Accounts you add will show up here</string>
     <string name="nav_home">Home</string>
     <string name="nav_activity">Activity</string>
+    <string name="activity_section_recent">Recent</string>
     <string name="activity_empty_title">No activity yet</string>
     <string name="activity_empty_desc">Balance changes will show up here</string>
 
