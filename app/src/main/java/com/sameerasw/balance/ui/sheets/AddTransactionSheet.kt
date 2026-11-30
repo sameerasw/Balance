@@ -200,7 +200,11 @@ fun AddTransactionSheet(
                     shape = MaterialTheme.shapes.extraLarge,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(stringResource(R.string.action_save))
+                    Icon(
+                        painter = painterResource(id = R.drawable.rounded_check_24),
+                        contentDescription = stringResource(R.string.action_save),
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
             }
         }

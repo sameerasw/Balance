@@ -201,7 +201,7 @@ class MainActivity : AppCompatActivity() {
                         BalanceFloatingToolbar(
                             items = toolbarItems,
                             selectedIndex = pagerState.currentPage,
-                            fabIconRes = R.drawable.rounded_add_24,
+                            fabIconRes = R.drawable.rounded_plus_minus_24,
                             fabAction = { showAddTransactionSheet = true },
                             fabContentDescription = stringResource(R.string.transaction_new_title),
                             modifier =
