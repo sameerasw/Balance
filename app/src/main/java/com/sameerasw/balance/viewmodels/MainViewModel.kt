@@ -2,6 +2,7 @@ package com.sameerasw.balance.viewmodels
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
@@ -13,6 +14,7 @@ import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.utils.CategoryImageStore
 import com.sameerasw.balance.utils.HapticUtil
 import kotlinx.coroutines.launch
 
@@ -108,14 +110,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun saveCategory(category: Category) {
+    // pickedImage is a fresh photo picker result to copy in; otherwise category.imageUri is kept as is
+    // (null when the user removed it). A replaced or removed icon file is deleted afterwards.
+    fun saveCategory(
+        category: Category,
+        pickedImage: Uri?,
+    ) {
+        val app = getApplication<Application>()
+        val previousImage = categories.value.firstOrNull { it.id == category.id }?.imageUri
         viewModelScope.launch {
-            if (category.id == 0L) categoryRepository.addCategory(category) else categoryRepository.updateCategory(category)
+            val imagePath = pickedImage?.let { CategoryImageStore.import(app, it) } ?: category.imageUri
+            val saved = category.copy(imageUri = imagePath)
+            if (saved.id == 0L) categoryRepository.addCategory(saved) else categoryRepository.updateCategory(saved)
+            if (previousImage != null && previousImage != imagePath) CategoryImageStore.delete(app, previousImage)
         }
     }
 
     fun deleteCategory(id: Long) {
-        viewModelScope.launch { categoryRepository.deleteCategory(id) }
+        val app = getApplication<Application>()
+        val image = categories.value.firstOrNull { it.id == id }?.imageUri
+        viewModelScope.launch {
+            categoryRepository.deleteCategory(id)
+            CategoryImageStore.delete(app, image)
+        }
     }
 
     fun check(context: Context) {

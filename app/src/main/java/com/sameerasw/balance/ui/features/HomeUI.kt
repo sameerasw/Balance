@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -35,11 +38,13 @@ import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
+import com.sameerasw.balance.utils.ColorUtil
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 
@@ -139,7 +144,7 @@ fun TransactionBubble(
     val view = LocalView.current
     val editLabel = stringResource(R.string.action_edit)
     val isDeposit = transaction.type == TransactionType.DEPOSIT
-    val accent = if (isDeposit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+    val amountColor = amountColor(isDeposit)
     val shape =
         if (isDeposit) {
             RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 24.dp, bottomStart = 6.dp)
@@ -156,13 +161,17 @@ fun TransactionBubble(
                     start = if (isDeposit) 0.dp else BUBBLE_OPPOSITE_INSET,
                     end = if (isDeposit) BUBBLE_OPPOSITE_INSET else 0.dp,
                 ),
-        horizontalArrangement = if (isDeposit) Arrangement.Start else Arrangement.End,
+        horizontalArrangement = Arrangement.spacedBy(8.dp, if (isDeposit) Alignment.Start else Alignment.End),
+        verticalAlignment = Alignment.Bottom,
     ) {
+        if (isDeposit) TransactionAvatar(category)
+
         Surface(
             shape = shape,
             color = MaterialTheme.colorScheme.surfaceBright,
             modifier =
                 Modifier
+                    .weight(1f, fill = false)
                     .clip(shape)
                     .combinedClickable(
                         onClickLabel = null,
@@ -191,7 +200,7 @@ fun TransactionBubble(
                 Text(
                     text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(transaction.amountCents),
                     style = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded),
-                    color = accent,
+                    color = amountColor,
                     maxLines = 1,
                 )
                 if (transaction.note.isNotBlank()) {
@@ -209,7 +218,30 @@ fun TransactionBubble(
                 )
             }
         }
+
+        if (!isDeposit) TransactionAvatar(category)
     }
 }
 
+// Like a group chat profile picture; rows without a type keep the space so bubbles stay aligned.
+@Composable
+private fun TransactionAvatar(category: Category?) {
+    if (category != null) {
+        CategoryIcon(category = category, size = AVATAR_SIZE)
+    } else {
+        Spacer(modifier = Modifier.size(AVATAR_SIZE))
+    }
+}
+
+// Pastel green / red; on light backgrounds the pastels are too faint, so a richer shade is used.
+@Composable
+private fun amountColor(isDeposit: Boolean): Color {
+    val pastel = if (isDeposit) PASTEL_GREEN else PASTEL_RED
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (isDarkSurface) pastel else ColorUtil.toRichColor(pastel)
+}
+
+private val PASTEL_GREEN = Color(0xFFA5D6A7)
+private val PASTEL_RED = Color(0xFFEF9A9A)
+private val AVATAR_SIZE = 36.dp
 private val BUBBLE_OPPOSITE_INSET = 56.dp

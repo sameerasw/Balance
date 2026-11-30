@@ -12,8 +12,10 @@ data class CategoryEntity(
     @ColumnInfo(name = "name") val name: String,
     // Stored by enum name, same as transactions.
     @ColumnInfo(name = "type") val type: String,
-    // Reserved for custom icons; the first letter of the name is shown until one is set.
+    // Absolute path of the icon copied into app storage; the first letter is shown when null.
     @ColumnInfo(name = "image_uri") val imageUri: String?,
+    // ARGB; null falls back to a color picked from the name.
+    @ColumnInfo(name = "color") val color: Int? = null,
 )
 
 fun CategoryEntity.toDomain(): Category =
@@ -22,6 +24,7 @@ fun CategoryEntity.toDomain(): Category =
         name = name,
         type = TransactionType.valueOf(type),
         imageUri = imageUri,
+        color = color,
     )
 
 fun Category.toEntity(): CategoryEntity =
@@ -30,4 +33,5 @@ fun Category.toEntity(): CategoryEntity =
         name = name,
         type = type.name,
         imageUri = imageUri,
+        color = color,
     )

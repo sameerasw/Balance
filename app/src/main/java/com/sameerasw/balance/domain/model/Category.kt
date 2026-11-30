@@ -6,6 +6,7 @@ data class Category(
     val name: String,
     val type: TransactionType,
     val imageUri: String? = null,
+    val color: Int? = null,
 ) {
     val initial: String
         get() = name.trim().firstOrNull()?.uppercase() ?: ""

@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 
 object ColorUtil {
+    val pastelPalette: List<Color>
+        get() = pastelColors
+
     private val pastelColors =
         listOf(
             Color(0xFFF48FB1),

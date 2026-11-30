@@ -20,6 +20,9 @@
     <string name="settings_section_withdrawal_types">Money out types</string>
     <string name="category_add">Add type</string>
     <string name="category_name">Name</string>
+    <string name="category_pick_image">Choose icon image</string>
+    <string name="category_remove_image">Remove icon image</string>
+    <string name="color_auto">Automatic color</string>
 
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>

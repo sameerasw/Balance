@@ -1,5 +1,6 @@
 package com.sameerasw.balance.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -48,9 +49,11 @@ fun CategoryCarousel(
     ) { index ->
         val category = categories[index]
         val isSelected = category.id == selectedCategoryId
-        // Selected tiles swap to the rich shade so the pick stands out among the pastels.
-        val container = if (isSelected) category.richColor else category.pastelColor
+        val image = category.imageModel
+        // Letter tiles swap to the rich shade when picked; image tiles only get a border when picked.
+        val container = if (isSelected && image == null) category.richColor else category.pastelColor
         val content = if (isSelected) category.pastelColor else category.richColor
+        val shape = MaterialTheme.shapes.medium
 
         // The item must fill the slot the carousel lays out; maskClip then morphs it between
         // the large and small widths as it scrolls.
@@ -58,8 +61,15 @@ fun CategoryCarousel(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .maskClip(MaterialTheme.shapes.medium)
+                    .maskClip(shape)
                     .background(container)
+                    .then(
+                        if (isSelected && image != null) {
+                            Modifier.maskBorder(BorderStroke(3.dp, category.pastelColor), shape)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .clickable {
                         HapticUtil.performUIHaptic(view)
                         onCategorySelected(if (isSelected) null else category.id)
@@ -70,7 +80,11 @@ fun CategoryCarousel(
                     },
             contentAlignment = Alignment.Center,
         ) {
-            CategoryInitial(category = category, color = content)
+            if (image != null) {
+                CategoryImage(model = image)
+            } else {
+                CategoryInitial(category = category, color = content)
+            }
         }
     }
 }

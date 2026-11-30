@@ -1,5 +1,18 @@
 package com.sameerasw.balance.ui.sheets
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.ui.draw.clip
+import com.sameerasw.balance.ui.components.imageModel
+import com.sameerasw.balance.ui.components.pastelColor
+import com.sameerasw.balance.ui.core.pickers.ColorSwatchPicker
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +64,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun CategorySheet(
     onDismissRequest: () -> Unit,
-    onSave: (Category) -> Unit,
+    onSave: (category: Category, pickedImage: Uri?) -> Unit,
     onDelete: (Long) -> Unit,
     category: Category? = null,
     defaultType: TransactionType = TransactionType.WITHDRAWAL,
@@ -59,7 +72,22 @@ fun CategorySheet(
     val view = LocalView.current
     var name by remember { mutableStateOf(category?.name ?: "") }
     var type by remember { mutableStateOf(category?.type ?: defaultType) }
+    var color by remember { mutableStateOf(category?.color) }
+    var existingImage by remember { mutableStateOf(category?.imageUri) }
+    var pickedImage by remember { mutableStateOf<Uri?>(null) }
     val trimmedName = name.trim()
+    val preview = Category(id = 0, name = trimmedName, type = type, imageUri = existingImage, color = color)
+    val previewImage: Any? = pickedImage ?: preview.imageModel
+    val hasImage = previewImage != null
+
+    val imagePicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) pickedImage = uri
+        }
+    val pickImage = {
+        HapticUtil.performUIHaptic(view)
+        imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -85,7 +113,10 @@ fun CategorySheet(
     val save = {
         if (trimmedName.isNotEmpty()) {
             HapticUtil.performVirtualKeyHaptic(view)
-            onSave(Category(id = category?.id ?: 0, name = trimmedName, type = type, imageUri = category?.imageUri))
+            onSave(
+                Category(id = category?.id ?: 0, name = trimmedName, type = type, imageUri = existingImage, color = color),
+                pickedImage,
+            )
             close()
         }
     }
@@ -106,10 +137,44 @@ fun CategorySheet(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CategoryIcon(
-                    category = Category(id = 0, name = trimmedName, type = type),
-                    size = 56.dp,
-                )
+                Box {
+                    CategoryIcon(
+                        category = preview,
+                        imageModel = previewImage,
+                        size = 64.dp,
+                        modifier =
+                            Modifier
+                                .clip(CircleShape)
+                                .clickable(onClickLabel = stringResource(R.string.category_pick_image), onClick = pickImage),
+                    )
+                    // Adds an image when there is none, removes it when there is one.
+                    FilledIconButton(
+                        onClick = {
+                            if (hasImage) {
+                                HapticUtil.performUIHaptic(view)
+                                pickedImage = null
+                                existingImage = null
+                            } else {
+                                pickImage()
+                            }
+                        },
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomEnd)
+                                .offset(x = 6.dp, y = 6.dp)
+                                .size(28.dp),
+                    ) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    id = if (hasImage) R.drawable.rounded_close_24 else R.drawable.rounded_add_photo_alternate_24,
+                                ),
+                            contentDescription =
+                                stringResource(if (hasImage) R.string.category_remove_image else R.string.category_pick_image),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -128,6 +193,12 @@ fun CategorySheet(
                     keyboardActions = KeyboardActions(onDone = { save() }),
                 )
             }
+
+            ColorSwatchPicker(
+                selectedColor = color,
+                onColorSelected = { color = it },
+                autoColor = preview.copy(color = null).pastelColor,
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
