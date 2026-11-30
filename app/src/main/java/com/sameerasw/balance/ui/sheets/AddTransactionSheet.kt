@@ -6,6 +6,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -76,6 +81,7 @@ fun AddTransactionSheet(
     val selectedCategoryId = pickedCategoryId?.takeIf { id -> typeCategories.any { it.id == id } }
     val amountCents = FormatUtil.parseAmountToCents(amountText)
     var isNoteFocused by remember { mutableStateOf(false) }
+    var isNoteVisible by remember { mutableStateOf(!transaction?.note.isNullOrBlank()) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -116,7 +122,12 @@ fun AddTransactionSheet(
         Column(
             modifier =
                 Modifier
-                    .padding(horizontal = 24.dp)
+                    .onDragUp {
+                        if (!isNoteVisible) {
+                            HapticUtil.performLightHaptic(view)
+                            isNoteVisible = true
+                        }
+                    }.padding(horizontal = 24.dp)
                     .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -149,23 +160,29 @@ fun AddTransactionSheet(
                 )
             }
 
-            OutlinedTextField(
-                value = note,
-                onValueChange = { note = it },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { isNoteFocused = it.isFocused },
-                label = { Text(stringResource(R.string.transaction_note)) },
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-                keyboardOptions =
-                    KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = ImeAction.Done,
-                    ),
-                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-            )
+            AnimatedVisibility(
+                visible = isNoteVisible,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isNoteFocused = it.isFocused },
+                    label = { Text(stringResource(R.string.transaction_note)) },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.large,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Sentences,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                )
+            }
 
             if (typeCategories.isNotEmpty()) {
                 key(type) {
@@ -220,3 +237,26 @@ fun AddTransactionSheet(
 }
 
 internal val BOTTOM_ROW_HEIGHT = 56.dp
+
+// Watches for an upward drag without consuming it, so the sheet's own drag-to-dismiss and the
+// keypad keep working; the sheet is already fully expanded, so dragging up has no other effect.
+private fun Modifier.onDragUp(onDragUp: () -> Unit): Modifier =
+    pointerInput(Unit) {
+        val threshold = DRAG_UP_THRESHOLD.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            var totalDy = 0f
+            while (true) {
+                val change =
+                    awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                totalDy += change.positionChange().y
+                if (totalDy < -threshold) {
+                    onDragUp()
+                    break
+                }
+                if (!change.pressed) break
+            }
+        }
+    }
+
+private val DRAG_UP_THRESHOLD = 48.dp
