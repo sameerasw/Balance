@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,7 +35,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -59,6 +64,7 @@ import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.SquiggleDivider
+import com.sameerasw.balance.ui.components.TransactionDatePickerDialog
 import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
@@ -79,7 +85,10 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 @Composable
 fun ScreenColumn(
@@ -139,6 +148,10 @@ fun HomeScreen(
     val headerState = rememberPullTitleHeaderState(fromBottom = true)
     val categoriesById = categories.associateBy { it.id }
     val entries = remember(transactions, monthSummaries) { buildChatEntries(transactions, monthSummaries) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // Set to the tapped chip's time while the jump-to-date picker is open.
+    var jumpPickerFrom by remember { mutableStateOf<Long?>(null) }
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     // The header's text is centered with empty space below it, so only part of the FAB's height
     // needs reserving for the balance to clear it.
@@ -151,6 +164,7 @@ fun HomeScreen(
     // lookahead position, which reverse verticalScroll reported wrongly, so the sheet closed into the
     // wrong spot before snapping onto the bubble.
     LazyColumn(
+        state = listState,
         modifier =
             modifier
                 .fillMaxSize()
@@ -196,7 +210,14 @@ fun HomeScreen(
                             )
                         }
 
-                    is ChatEntry.Day -> DateChip(entry.timestamp)
+                    is ChatEntry.Day ->
+                        DateChip(
+                            timestamp = entry.timestamp,
+                            onClick = {
+                                HapticUtil.performUIHaptic(view)
+                                jumpPickerFrom = entry.timestamp
+                            },
+                        )
 
                     is ChatEntry.MonthStart -> MonthStartDivider(entry.month)
 
@@ -217,6 +238,34 @@ fun HomeScreen(
             }
         }
     }
+
+    jumpPickerFrom?.let { from ->
+        TransactionDatePickerDialog(
+            initialMillis = from,
+            onConfirm = { picked ->
+                jumpPickerFrom = null
+                val target = Instant.ofEpochMilli(picked).atZone(ZoneId.systemDefault()).toLocalDate()
+                val index = indexOfClosestDay(entries, target)
+                if (index != null) scope.launch { listState.animateScrollToItem(index) }
+            },
+            onDismissRequest = { jumpPickerFrom = null },
+        )
+    }
+}
+
+// Lazy-list index of the date chip for [target], or the nearest day that has transactions. The list
+// is reverse-laid-out with the header first, so entry i sits at entries.size - i.
+private fun indexOfClosestDay(
+    entries: List<ChatEntry>,
+    target: LocalDate,
+): Int? {
+    val closest =
+        entries
+            .withIndex()
+            .filter { it.value is ChatEntry.Day }
+            .minByOrNull { abs(ChronoUnit.DAYS.between(target, (it.value as ChatEntry.Day).date)) }
+            ?: return null
+    return entries.size - closest.index
 }
 
 // One row of the chat list. topGap is the space above it, reproducing the old column spacing:
@@ -507,7 +556,10 @@ private fun TransactionTime(timestamp: Long) {
 }
 
 @Composable
-private fun DateChip(timestamp: Long) {
+private fun DateChip(
+    timestamp: Long,
+    onClick: () -> Unit,
+) {
     Box(
         modifier =
             Modifier
@@ -516,6 +568,7 @@ private fun DateChip(timestamp: Long) {
         contentAlignment = Alignment.Center,
     ) {
         Surface(
+            onClick = onClick,
             shape = MaterialTheme.shapes.extraLarge,
             color = MaterialTheme.colorScheme.surfaceContainerHighest,
         ) {
