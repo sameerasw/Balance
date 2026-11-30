@@ -24,9 +24,12 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +43,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -50,8 +54,8 @@ import com.sameerasw.balance.domain.model.MonthSummary
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
-import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
-import com.sameerasw.balance.ui.components.LongPressFabHeight
+import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
+import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.SquiggleDivider
@@ -128,8 +132,10 @@ fun HomeScreen(
     sheetTransition: Transition<TransactionSheetTarget?>?,
     onTransactionClick: (Transaction) -> Unit,
     onTransactionLongClick: (Transaction) -> Unit,
+    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val view = LocalView.current
     val headerState = rememberPullTitleHeaderState(fromBottom = true)
     val categoriesById = categories.associateBy { it.id }
     val entries = remember(transactions, monthSummaries) { buildChatEntries(transactions, monthSummaries) }
@@ -138,7 +144,7 @@ fun HomeScreen(
     // needs reserving for the balance to clear it.
     val bottomInset =
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-            LongPressFabBottomMargin + LongPressFabHeight - HEADER_BOTTOM_OVERLAP
+            NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight - HEADER_BOTTOM_OVERLAP
 
     // Laid out like a chat: oldest at the top, newest just above the balance header at the bottom.
     // A reverse-layout LazyColumn rather than a reverse-scrolling Column: shared elements read the
@@ -159,6 +165,22 @@ fun HomeScreen(
                 caption = stringResource(R.string.home_header_caption),
                 state = headerState,
                 modifier = Modifier.padding(top = BLOCK_GAP),
+                // Settings lives here now that the bottom bar is only the new-transaction buttons.
+                expandedContent = {
+                    OutlinedIconButton(
+                        onClick = {
+                            HapticUtil.performUIHaptic(view)
+                            onSettingsClick()
+                        },
+                        shape = CircleShape,
+                        modifier = Modifier.size(width = 72.dp, height = 40.dp),
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.rounded_settings_24),
+                            contentDescription = stringResource(R.string.settings_title),
+                        )
+                    }
+                },
             )
         }
         items(entries.asReversed(), key = { it.key }) { entry ->

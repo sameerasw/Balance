@@ -5,10 +5,11 @@
 
     <string name="home_header_caption">Balance</string>
     <string name="home_empty_title">No transactions yet</string>
-    <string name="home_empty_desc">Add one with the ± button</string>
+    <string name="home_empty_desc">Add one with the + or − button below</string>
     <string name="home_month_end_balance">End of %1$s</string>
 
-    <string name="transaction_new_title">New transaction</string>
+    <string name="transaction_new_deposit">New deposit</string>
+    <string name="transaction_new_withdrawal">New withdrawal</string>
     <string name="transaction_type_deposit">Deposit</string>
     <string name="transaction_type_withdraw">Withdraw</string>
     <string name="transaction_amount">Amount</string>
@@ -51,7 +52,7 @@
     <string name="email_label">Email</string>
 
     <string name="help_section_getting_started_title">Getting Started</string>
-    <string name="help_section_getting_started_desc">Tap the ± button to log money going in or out. Your balance updates as you type.</string>
+    <string name="help_section_getting_started_desc">Tap + to log money coming in or − for money going out. Your balance updates as you type, and pulling the balance up reveals Settings.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_section_general">General</string>

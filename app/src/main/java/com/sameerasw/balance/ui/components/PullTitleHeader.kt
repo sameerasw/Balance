@@ -1,8 +1,14 @@
 package com.sameerasw.balance.ui.components
 
 import android.view.View
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,8 +115,9 @@ fun PullTitleHeader(
     state: PullTitleHeaderState,
     modifier: Modifier = Modifier,
     caption: String? = null,
+    expandedContent: (@Composable () -> Unit)? = null,
 ) {
-    PullTitleHeader(state = state, modifier = modifier, caption = caption) { style ->
+    PullTitleHeader(state = state, modifier = modifier, caption = caption, expandedContent = expandedContent) { style ->
         PullTitleText(text = title, style = style)
     }
 }
@@ -120,6 +127,8 @@ fun PullTitleHeader(
     state: PullTitleHeaderState,
     modifier: Modifier = Modifier,
     caption: String? = null,
+    // Shown under the caption once the header is (nearly) fully pulled open.
+    expandedContent: (@Composable () -> Unit)? = null,
     titleContent: @Composable ColumnScope.(style: TextStyle) -> Unit,
 ) {
     val fraction = state.fraction
@@ -169,8 +178,21 @@ fun PullTitleHeader(
                         .graphicsLayer { alpha = fraction },
             )
         }
+        if (expandedContent != null) {
+            AnimatedVisibility(
+                visible = fraction >= EXPANDED_CONTENT_THRESHOLD,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Box(modifier = Modifier.padding(top = 12.dp)) {
+                    expandedContent()
+                }
+            }
+        }
     }
 }
+
+private const val EXPANDED_CONTENT_THRESHOLD = 0.9f
 
 @Composable
 fun PullTitleText(

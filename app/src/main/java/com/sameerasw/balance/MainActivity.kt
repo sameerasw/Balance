@@ -43,11 +43,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sameerasw.balance.domain.model.Transaction
+import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
-import com.sameerasw.balance.ui.components.LongPressFab
-import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
-import com.sameerasw.balance.ui.components.LongPressFabHeight
+import com.sameerasw.balance.ui.components.NewTransactionButtons
+import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
+import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
 import com.sameerasw.balance.ui.features.HomeScreen
 import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
 import com.sameerasw.balance.ui.sheets.LocalSheetSharedTransitionScope
@@ -115,14 +116,15 @@ class MainActivity : AppCompatActivity() {
             val sheetTransition = updateTransition(sheetTarget, label = "transaction_sheet")
             // Mid-morph, opening another transaction would re-aim the running morph at a different bubble
             // halfway through; such a tap waits here and opens once the sheet has fully closed.
-            var pendingOpen by remember { mutableStateOf<Pair<Transaction?, TransactionSheetMode>?>(null) }
+            var pendingOpen by remember { mutableStateOf<Triple<Transaction?, TransactionSheetMode, TransactionType>?>(null) }
             val isSheetMorphing = sheetTransition.currentState != sheetTransition.targetState
-            val openSheet: (Transaction?, TransactionSheetMode) -> Unit = { transaction, mode ->
+            // newType only matters for a new transaction: which of the + / − buttons opened it.
+            val openSheet: (Transaction?, TransactionSheetMode, TransactionType) -> Unit = { transaction, mode, newType ->
                 when {
-                    isSheetMorphing -> pendingOpen = transaction to mode
+                    isSheetMorphing -> pendingOpen = Triple(transaction, mode, newType)
                     sheetTarget == null -> {
                         if (transaction != null && mode == TransactionSheetMode.EDIT) viewModel.startEditing(transaction)
-                        sheetTarget = TransactionSheetTarget(transaction?.id, mode)
+                        sheetTarget = TransactionSheetTarget(transaction?.id, mode, newType = newType)
                     }
                 }
             }
@@ -130,7 +132,7 @@ class MainActivity : AppCompatActivity() {
                 val pending = pendingOpen
                 if (!isSheetMorphing && sheetTarget == null && pending != null) {
                     pendingOpen = null
-                    openSheet(pending.first, pending.second)
+                    openSheet(pending.first, pending.second, pending.third)
                 }
             }
 
@@ -161,8 +163,9 @@ class MainActivity : AppCompatActivity() {
                                 categories = categories,
                                 showTime = isShowTimeEnabled,
                                 sheetTransition = sheetTransition,
-                                onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS) },
-                                onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT) },
+                                onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS, it.type) },
+                                onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT, it.type) },
+                                onSettingsClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
                                 modifier =
                                     scrollContentModifier
                                         .offset { IntOffset(0, contentOffsetY.toInt()) }
@@ -178,18 +181,18 @@ class MainActivity : AppCompatActivity() {
                                     Modifier
                                         .align(Alignment.BottomCenter)
                                         .windowInsetsPadding(WindowInsets.navigationBars)
-                                        .padding(bottom = LongPressFabBottomMargin)
+                                        .padding(bottom = NewTransactionButtonsBottomMargin)
                                         .offset { IntOffset(0, fabOffsetY.toInt()) }
                                         .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
                             ) {
                                 CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
-                                    LongPressFab(
-                                        iconRes = R.drawable.rounded_plus_minus_24,
-                                        contentDescription = stringResource(R.string.transaction_new_title),
-                                        onClick = { openSheet(null, TransactionSheetMode.EDIT) },
-                                        onLongClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
-                                        onLongClickLabel = stringResource(R.string.settings_title),
-                                        modifier = Modifier.sheetSharedContainer(sheetSurfaceKey(null), RoundedCornerShape(LongPressFabHeight / 2)),
+                                    NewTransactionButtons(
+                                        onAdd = { type -> openSheet(null, TransactionSheetMode.EDIT, type) },
+                                        modifier =
+                                            Modifier.sheetSharedContainer(
+                                                sheetSurfaceKey(null),
+                                                RoundedCornerShape(NewTransactionButtonsHeight / 2),
+                                            ),
                                     )
                                 }
                             }

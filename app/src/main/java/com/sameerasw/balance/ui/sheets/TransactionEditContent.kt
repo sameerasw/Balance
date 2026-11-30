@@ -76,13 +76,14 @@ fun TransactionEditContent(
     onSave: (type: TransactionType, amountCents: Long, note: String, categoryId: Long?, timestamp: Long?) -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit = {},
     transaction: Transaction? = null,
+    newTransactionType: TransactionType = TransactionType.WITHDRAWAL,
     categories: List<Category> = emptyList(),
     // Live balance including this draft; the header showing it is hidden behind the sheet.
     balanceCents: Long? = null,
 ) {
     val view = LocalView.current
     val context = LocalContext.current
-    var type by remember { mutableStateOf(transaction?.type ?: TransactionType.WITHDRAWAL) }
+    var type by remember { mutableStateOf(transaction?.type ?: newTransactionType) }
     var amountText by remember { mutableStateOf(transaction?.let { FormatUtil.amountToInput(it.amountCents) } ?: "") }
     var note by remember { mutableStateOf(transaction?.note ?: "") }
     // Kept per sheet rather than per type, so flipping + / − and back restores the pick.

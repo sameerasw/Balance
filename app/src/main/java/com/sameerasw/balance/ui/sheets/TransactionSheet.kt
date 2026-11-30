@@ -78,6 +78,8 @@ data class TransactionSheetTarget(
     val transactionId: Long?,
     val mode: TransactionSheetMode,
     val returnsToDetails: Boolean = false,
+    // Which side a new transaction starts on, from the + or − button it was opened with.
+    val newType: TransactionType = TransactionType.WITHDRAWAL,
 )
 
 // The transaction sheet, drawn in the main window rather than as a dialog so it can share elements
@@ -185,6 +187,7 @@ fun TransactionSheetHost(
                             } else {
                                 TransactionEditContent(
                                     transaction = transaction,
+                                    newTransactionType = state.newType,
                                     categories = categories,
                                     balanceCents = balanceCents,
                                     onDraftChange = onDraftChange,

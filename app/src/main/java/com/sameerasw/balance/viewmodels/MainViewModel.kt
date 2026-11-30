@@ -38,6 +38,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val categories = mutableStateOf<List<Category>>(emptyList())
 
+    // False until the first load from Room, so screens can wait instead of laying out an empty list first.
+    val areCategoriesLoaded = mutableStateOf(false)
+
     val balanceCents = derivedStateOf { transactions.value.sumOf { it.signedAmountCents } }
 
     val draft = mutableStateOf<TransactionDraft?>(null)
@@ -89,7 +92,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            categoryRepository.observeCategories().collect { categories.value = it }
+            categoryRepository.observeCategories().collect {
+                categories.value = it
+                areCategoriesLoaded.value = true
+            }
         }
         viewModelScope.launch {
             transactionRepository.observeTransactions().collect {
