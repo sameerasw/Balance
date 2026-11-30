@@ -165,7 +165,6 @@ class MainActivity : AppCompatActivity() {
                                 sheetTransition = sheetTransition,
                                 onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS, it.type) },
                                 onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT, it.type) },
-                                onSettingsClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
                                 modifier =
                                     scrollContentModifier
                                         .offset { IntOffset(0, contentOffsetY.toInt()) }
@@ -188,6 +187,7 @@ class MainActivity : AppCompatActivity() {
                                 CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
                                     NewTransactionButtons(
                                         onAdd = { type -> openSheet(null, TransactionSheetMode.EDIT, type) },
+                                        onSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
                                         modifier =
                                             Modifier.sheetSharedContainer(
                                                 sheetSurfaceKey(null),

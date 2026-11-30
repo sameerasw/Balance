@@ -26,12 +26,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +46,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -144,7 +140,6 @@ fun HomeScreen(
     sheetTransition: Transition<TransactionSheetTarget?>?,
     onTransactionClick: (Transaction) -> Unit,
     onTransactionLongClick: (Transaction) -> Unit,
-    onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -184,22 +179,6 @@ fun HomeScreen(
                     caption = stringResource(R.string.home_header_caption),
                     state = headerState,
                     modifier = Modifier.padding(top = BLOCK_GAP),
-                    // Settings lives here now that the bottom bar is only the new-transaction buttons.
-                    expandedContent = {
-                        OutlinedIconButton(
-                            onClick = {
-                                HapticUtil.performUIHaptic(view)
-                                onSettingsClick()
-                            },
-                            shape = CircleShape,
-                            modifier = Modifier.size(width = 72.dp, height = 40.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.rounded_settings_24),
-                                contentDescription = stringResource(R.string.settings_title),
-                            )
-                        }
-                    },
                 )
             }
             items(entries.asReversed(), key = { it.key }) { entry ->

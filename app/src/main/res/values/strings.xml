@@ -51,7 +51,7 @@
     <string name="email_label">Email</string>
 
     <string name="help_section_getting_started_title">Getting Started</string>
-    <string name="help_section_getting_started_desc">Tap + to log money coming in or − for money going out. Your balance updates as you type, and pulling the balance up reveals Settings.</string>
+    <string name="help_section_getting_started_desc">Tap + to log money coming in or − for money going out. Your balance updates as you type. The logo between them opens Settings.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_section_general">General</string>
