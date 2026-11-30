@@ -40,6 +40,7 @@ import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
 import com.sameerasw.balance.ui.components.LongPressFab
+import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
 import com.sameerasw.balance.ui.features.HomeScreen
 import com.sameerasw.balance.ui.sheets.AddTransactionSheet
 import com.sameerasw.balance.ui.theme.BalanceTheme
@@ -142,9 +143,9 @@ class MainActivity : AppCompatActivity() {
                         onLongClickLabel = stringResource(R.string.settings_title),
                         modifier =
                             Modifier
-                                .align(Alignment.BottomEnd)
+                                .align(Alignment.BottomCenter)
                                 .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(end = 24.dp, bottom = 24.dp)
+                                .padding(bottom = LongPressFabBottomMargin)
                                 .offset { IntOffset(0, fabOffsetY.toInt()) }
                                 .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
                     )

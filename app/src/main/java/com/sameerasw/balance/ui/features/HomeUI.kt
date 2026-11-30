@@ -41,6 +41,8 @@ import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
+import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
+import com.sameerasw.balance.ui.components.LongPressFabHeight
 import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
@@ -166,10 +168,13 @@ private fun ChatColumn(
                     ),
             )
             content()
+            // The header's text is centered with empty space below it, so only part of the FAB's
+            // height needs reserving for the balance to clear it.
             Spacer(
                 modifier =
                     Modifier.height(
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+                            LongPressFabBottomMargin + LongPressFabHeight - HEADER_BOTTOM_OVERLAP,
                     ),
             )
         }
@@ -292,4 +297,7 @@ private fun readablePastel(pastel: Color): Color {
 private val PASTEL_GREEN = Color(0xFFA5D6A7)
 private val PASTEL_RED = Color(0xFFEF9A9A)
 private val AVATAR_SIZE = 36.dp
+
+// How far the collapsed header may sit over the FAB: its text leaves about this much empty space below.
+private val HEADER_BOTTOM_OVERLAP = 40.dp
 private val BUBBLE_OPPOSITE_INSET = 56.dp

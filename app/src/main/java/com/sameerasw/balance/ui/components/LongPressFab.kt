@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.utils.HapticUtil
 
 /**
- * Medium expressive FAB with a secondary long-press action. Material's FloatingActionButton only
+ * Pill-shaped FAB with a secondary long-press action. Material's FloatingActionButton only
  * exposes onClick, so this builds the same container on top of combinedClickable.
  */
 @Composable
@@ -42,13 +42,14 @@ fun LongPressFab(
     val interaction = remember { MutableInteractionSource() }
     val isPressed by interaction.collectIsPressedAsState()
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 14.dp else 20.dp,
+        // Fully rounded pill at rest, squaring off while pressed.
+        targetValue = if (isPressed) 16.dp else LongPressFabHeight / 2,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "fab_corner",
     )
 
     Surface(
-        modifier = modifier.size(80.dp),
+        modifier = modifier.size(width = LongPressFabWidth, height = LongPressFabHeight),
         shape = RoundedCornerShape(cornerRadius),
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -78,8 +79,14 @@ fun LongPressFab(
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = contentDescription,
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
     }
 }
+
+val LongPressFabWidth = 96.dp
+val LongPressFabHeight = 56.dp
+
+// Gap between the FAB and the navigation bar. Home uses both values to keep its header clear of it.
+val LongPressFabBottomMargin = 24.dp
