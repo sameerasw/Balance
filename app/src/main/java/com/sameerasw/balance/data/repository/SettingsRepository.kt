@@ -1,0 +1,42 @@
+package com.sameerasw.balance.data.repository
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+
+class SettingsRepository(context: Context) {
+    private val prefs: SharedPreferences =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun isPitchBlackThemeEnabled(): Boolean = prefs.getBoolean(KEY_PITCH_BLACK_THEME, false)
+
+    fun setPitchBlackThemeEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_PITCH_BLACK_THEME, enabled) }
+    }
+
+    fun isBlurEnabled(): Boolean = prefs.getBoolean(KEY_BLUR_ENABLED, true)
+
+    fun setBlurEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_BLUR_ENABLED, enabled) }
+    }
+
+    fun isHapticsEnabled(): Boolean = prefs.getBoolean(KEY_HAPTICS_ENABLED, true)
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_HAPTICS_ENABLED, enabled) }
+    }
+
+    fun isDeveloperModeEnabled(): Boolean = prefs.getBoolean(KEY_DEVELOPER_MODE_ENABLED, false)
+
+    fun setDeveloperModeEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_DEVELOPER_MODE_ENABLED, enabled) }
+    }
+
+    companion object {
+        private const val PREFS_NAME = "balance_preferences"
+        const val KEY_PITCH_BLACK_THEME = "pitch_black_theme"
+        const val KEY_BLUR_ENABLED = "blur_enabled"
+        const val KEY_HAPTICS_ENABLED = "haptics_enabled"
+        const val KEY_DEVELOPER_MODE_ENABLED = "developer_mode_enabled"
+    }
+}
