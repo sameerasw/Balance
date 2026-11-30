@@ -8,10 +8,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -19,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
@@ -39,7 +41,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -113,29 +114,6 @@ fun AddTransactionSheet(
                     .padding(top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = stringResource(R.string.transaction_new_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-
-            SegmentedPicker(
-                items = TransactionType.entries,
-                selectedItem = type,
-                onItemSelected = { type = it },
-                labelProvider = { typeLabels.getValue(it) },
-                iconProvider = {
-                    Icon(
-                        painter = painterResource(id = it.iconRes()),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                cornerShape = MaterialTheme.shapes.extraLarge.bottomEnd,
-            )
-
             val accent =
                 if (type == TransactionType.DEPOSIT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
 
@@ -197,21 +175,30 @@ fun AddTransactionSheet(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(
-                    onClick = {
-                        HapticUtil.performVirtualKeyHaptic(view)
-                        close()
+                SegmentedPicker(
+                    items = TransactionType.entries,
+                    selectedItem = type,
+                    onItemSelected = { type = it },
+                    labelProvider = { "" },
+                    iconProvider = {
+                        Icon(
+                            painter = painterResource(id = it.iconRes()),
+                            contentDescription = typeLabels.getValue(it),
+                            modifier = Modifier.size(24.dp),
+                        )
                     },
-                ) {
-                    Text(stringResource(R.string.action_cancel))
-                }
+                    modifier = Modifier.width(132.dp),
+                    containerColor = Color.Transparent,
+                    contentPadding = PaddingValues(0.dp),
+                )
                 Button(
                     onClick = save,
                     enabled = amountCents != null,
                     shape = MaterialTheme.shapes.extraLarge,
+                    modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.action_save))
                 }
