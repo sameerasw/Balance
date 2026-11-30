@@ -13,6 +13,7 @@ import com.sameerasw.balance.data.repository.CategoryRepository
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
 import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.domain.model.MonthSummary
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
@@ -54,25 +55,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 (draft.value?.signedAmountCents ?: 0)
         }
 
-    // Totals since the 1st of the current month, with the same live preview as the balance: an edit
-    // swaps its original amount for the draft, and a new draft counts towards this month.
-    val projectedMonthInCents = derivedStateOf { projectedMonthTotal(TransactionType.DEPOSIT) }
-    val projectedMonthOutCents = derivedStateOf { projectedMonthTotal(TransactionType.WITHDRAWAL) }
+    // Per-month totals and end-of-month balances, oldest first, with the same live preview as the
+    // balance: an edited transaction is swapped for its draft, and a new draft counts as made now.
+    // The current month is always included so it has a row even before anything is added.
+    val monthSummaries =
+        derivedStateOf {
+            val zone = ZoneId.systemDefault()
+            fun monthOf(timestamp: Long) = YearMonth.from(Instant.ofEpochMilli(timestamp).atZone(zone))
 
-    private fun projectedMonthTotal(type: TransactionType): Long {
-        val month = YearMonth.now()
-        val zone = ZoneId.systemDefault()
-        fun isThisMonth(timestamp: Long) = YearMonth.from(Instant.ofEpochMilli(timestamp).atZone(zone)) == month
+            val editing = editingTransaction.value
+            val pending = draft.value
+            val entries =
+                transactions.value
+                    .filter { it.id != editing?.id }
+                    .map { Triple(monthOf(it.timestamp), it.type, it.amountCents) }
+                    .toMutableList()
+            if (pending != null) {
+                entries += Triple(editing?.let { monthOf(it.timestamp) } ?: YearMonth.now(), pending.type, pending.amountCents)
+            }
 
-        val editing = editingTransaction.value
-        val saved =
-            transactions.value
-                .filter { it.type == type && it.id != editing?.id && isThisMonth(it.timestamp) }
-                .sumOf { it.amountCents }
-        val editingCounts = editing == null || isThisMonth(editing.timestamp)
-        val pending = draft.value?.takeIf { it.type == type && editingCounts }?.amountCents ?: 0
-        return saved + pending
-    }
+            val byMonth = entries.groupBy { it.first }
+            val months = (byMonth.keys + YearMonth.now()).sorted()
+            var running = 0L
+            months.map { month ->
+                val monthEntries = byMonth[month].orEmpty()
+                val inCents = monthEntries.filter { it.second == TransactionType.DEPOSIT }.sumOf { it.third }
+                val outCents = monthEntries.filter { it.second == TransactionType.WITHDRAWAL }.sumOf { it.third }
+                running += inCents - outCents
+                MonthSummary(month, inCents, outCents, running)
+            }
+        }
 
     init {
         viewModelScope.launch {

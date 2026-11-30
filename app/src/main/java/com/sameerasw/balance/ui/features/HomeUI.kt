@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.domain.model.MonthSummary
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
@@ -54,6 +55,11 @@ import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.ColorUtil
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
+import java.time.Instant
+import java.time.YearMonth
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun ScreenColumn(
@@ -99,8 +105,7 @@ fun SectionLabel(text: String) {
 @Composable
 fun HomeScreen(
     balanceCents: Long,
-    monthInCents: Long,
-    monthOutCents: Long,
+    monthSummaries: List<MonthSummary>,
     transactions: List<Transaction>,
     categories: List<Category>,
     onTransactionLongClick: (Transaction) -> Unit,
@@ -122,21 +127,35 @@ fun HomeScreen(
                     showToggle = false,
                 )
             }
-        } else {
-            val categoriesById = categories.associateBy { it.id }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                // The list comes newest first; a chat reads oldest to newest downwards.
-                transactions.asReversed().forEach { transaction ->
-                    TransactionBubble(
-                        transaction = transaction,
-                        category = transaction.categoryId?.let { categoriesById[it] },
-                        onLongClick = { onTransactionLongClick(transaction) },
-                    )
-                }
-            }
         }
 
-        MonthTotals(monthInCents = monthInCents, monthOutCents = monthOutCents)
+        val categoriesById = categories.associateBy { it.id }
+        val zone = ZoneId.systemDefault()
+        // The list comes newest first; a chat reads oldest to newest downwards.
+        val transactionsByMonth =
+            transactions.asReversed().groupBy { YearMonth.from(Instant.ofEpochMilli(it.timestamp).atZone(zone)) }
+
+        monthSummaries.forEachIndexed { index, summary ->
+            val monthTransactions = transactionsByMonth[summary.month].orEmpty()
+            if (monthTransactions.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    monthTransactions.forEach { transaction ->
+                        TransactionBubble(
+                            transaction = transaction,
+                            category = transaction.categoryId?.let { categoriesById[it] },
+                            onLongClick = { onTransactionLongClick(transaction) },
+                        )
+                    }
+                }
+            }
+
+            MonthTotals(monthInCents = summary.inCents, monthOutCents = summary.outCents)
+
+            // The last month's closing balance is what the header below already shows.
+            if (index < monthSummaries.lastIndex) {
+                MonthEndBalance(summary)
+            }
+        }
 
         PullTitleHeader(
             title = FormatUtil.formatAmount(balanceCents),
@@ -146,8 +165,8 @@ fun HomeScreen(
     }
 }
 
-// A squiggle across the screen, then this month's money in (left, the deposit side) and money out
-// (right, the withdrawal side), counted from the 1st of the month.
+// A squiggle across the screen, then a month's money in (left, the deposit side) and money out
+// (right, the withdrawal side).
 @Composable
 private fun MonthTotals(
     monthInCents: Long,
@@ -174,6 +193,32 @@ private fun MonthTotals(
                 color = amountColor(isDeposit = false),
             )
         }
+    }
+}
+
+// The gap between two months, holding the balance as it stood when the earlier one ended.
+@Composable
+private fun MonthEndBalance(summary: MonthSummary) {
+    val monthName =
+        summary.month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.home_month_end_balance, monthName),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = FormatUtil.formatAmount(summary.endBalanceCents),
+            style = MaterialTheme.typography.titleLarge.copy(fontFamily = GoogleSansFlexRounded),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

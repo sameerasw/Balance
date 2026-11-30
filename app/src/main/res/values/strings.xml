@@ -6,6 +6,7 @@
     <string name="home_header_caption">Balance</string>
     <string name="home_empty_title">No transactions yet</string>
     <string name="home_empty_desc">Add one with the ± button</string>
+    <string name="home_month_end_balance">End of %1$s</string>
 
     <string name="transaction_new_title">New transaction</string>
     <string name="transaction_type_deposit">Deposit</string>
