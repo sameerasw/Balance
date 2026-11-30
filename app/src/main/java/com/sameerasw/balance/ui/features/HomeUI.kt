@@ -198,6 +198,8 @@ fun HomeScreen(
 
                     is ChatEntry.Day -> DateChip(entry.timestamp)
 
+                    is ChatEntry.MonthStart -> MonthStartDivider(entry.month)
+
                     is ChatEntry.Bubble ->
                         TransactionBubble(
                             transaction = entry.transaction,
@@ -226,6 +228,10 @@ private sealed interface ChatEntry {
     data object Empty : ChatEntry {
         override val key = "empty"
         override val topGap = 0.dp
+    }
+
+    data class MonthStart(val month: YearMonth, override val topGap: Dp) : ChatEntry {
+        override val key = "start_$month"
     }
 
     data class Day(val timestamp: Long, val date: LocalDate, override val topGap: Dp) : ChatEntry {
@@ -264,12 +270,17 @@ private fun buildChatEntries(
 
     monthSummaries.forEachIndexed { index, summary ->
         var previousDay: LocalDate? = null
-        transactionsByMonth[summary.month].orEmpty().forEach { transaction ->
+        val monthTransactions = transactionsByMonth[summary.month].orEmpty()
+        if (monthTransactions.isNotEmpty()) {
+            entries += ChatEntry.MonthStart(summary.month, topGap = if (entries.isEmpty()) 0.dp else BLOCK_GAP)
+        }
+        monthTransactions.forEach { transaction ->
             // Like a chat app: a centered date chip before the first transaction of each day.
             val day = Instant.ofEpochMilli(transaction.timestamp).atZone(zone).toLocalDate()
             if (day != previousDay) {
-                val isFirstEntry = entries.isEmpty()
-                entries += ChatEntry.Day(transaction.timestamp, day, topGap = if (isFirstEntry) 0.dp else BLOCK_GAP)
+                // The first day of a month sits right under the month divider.
+                val gap = if (previousDay == null) BUBBLE_GAP else BLOCK_GAP
+                entries += ChatEntry.Day(transaction.timestamp, day, topGap = gap)
                 previousDay = day
             }
             entries += ChatEntry.Bubble(transaction)
@@ -308,6 +319,26 @@ private fun MonthTotals(
                 color = amountColor(isDeposit = false),
             )
         }
+    }
+}
+
+// Opens a month: a squiggle split around the month's name, each half reaching its screen edge.
+@Composable
+private fun MonthStartDivider(month: YearMonth) {
+    val monthName = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SquiggleDivider(modifier = Modifier.weight(1f), bleedStart = 16.dp, bleedEnd = 0.dp)
+        Text(
+            text = monthName,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        SquiggleDivider(modifier = Modifier.weight(1f), bleedStart = 0.dp, bleedEnd = 16.dp)
     }
 }
 

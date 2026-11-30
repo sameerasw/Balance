@@ -21,6 +21,9 @@ import kotlin.math.sin
 fun SquiggleDivider(
     modifier: Modifier = Modifier,
     bleed: Dp = 0.dp,
+    // Per-side overrides, for a divider that only reaches the screen edge on one side.
+    bleedStart: Dp = bleed,
+    bleedEnd: Dp = bleed,
     color: Color = MaterialTheme.colorScheme.outlineVariant,
     amplitude: Dp = 3.dp,
     wavelength: Dp = 20.dp,
@@ -30,7 +33,7 @@ fun SquiggleDivider(
         modifier =
             modifier
                 .layout { measurable, constraints ->
-                    val extra = (bleed * 2).roundToPx()
+                    val extra = (bleedStart + bleedEnd).roundToPx()
                     val placeable =
                         measurable.measure(
                             constraints.copy(
@@ -38,7 +41,7 @@ fun SquiggleDivider(
                                 maxWidth = constraints.maxWidth + extra,
                             ),
                         )
-                    layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed.roundToPx(), 0) }
+                    layout(constraints.maxWidth, placeable.height) { placeable.place(-bleedStart.roundToPx(), 0) }
                 }.fillMaxWidth()
                 .height(amplitude * 2 + strokeWidth),
     ) {
