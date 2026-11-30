@@ -12,9 +12,6 @@ import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.utils.HapticUtil
-import java.time.Instant
-import java.time.YearMonth
-import java.time.ZoneId
 import kotlinx.coroutines.launch
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -29,23 +26,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val balanceCents = derivedStateOf { transactions.value.sumOf { it.signedAmountCents } }
 
-    private val currentMonthTransactions =
-        derivedStateOf {
-            val month = YearMonth.now()
-            val zone = ZoneId.systemDefault()
-            transactions.value.filter { YearMonth.from(Instant.ofEpochMilli(it.timestamp).atZone(zone)) == month }
-        }
-
-    val monthInCents =
-        derivedStateOf {
-            currentMonthTransactions.value.filter { it.type == TransactionType.DEPOSIT }.sumOf { it.amountCents }
-        }
-
-    val monthOutCents =
-        derivedStateOf {
-            currentMonthTransactions.value.filter { it.type == TransactionType.WITHDRAWAL }.sumOf { it.amountCents }
-        }
-
     val draft = mutableStateOf<TransactionDraft?>(null)
 
     // Set once a draft is saved; the draft is dropped in the same update that delivers the saved
@@ -53,16 +33,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var isDraftCommitted = false
 
     val projectedBalanceCents = derivedStateOf { balanceCents.value + (draft.value?.signedAmountCents ?: 0) }
-
-    val projectedMonthInCents =
-        derivedStateOf {
-            monthInCents.value + (draft.value?.takeIf { it.type == TransactionType.DEPOSIT }?.amountCents ?: 0)
-        }
-
-    val projectedMonthOutCents =
-        derivedStateOf {
-            monthOutCents.value + (draft.value?.takeIf { it.type == TransactionType.WITHDRAWAL }?.amountCents ?: 0)
-        }
 
     init {
         viewModelScope.launch {

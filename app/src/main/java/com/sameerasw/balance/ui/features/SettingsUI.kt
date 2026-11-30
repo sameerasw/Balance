@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.sameerasw.balance.R
@@ -19,7 +20,10 @@ import com.sameerasw.balance.ui.core.sheets.HelpBottomSheet
 import com.sameerasw.balance.viewmodels.MainViewModel
 
 @Composable
-fun SettingsScreen(viewModel: MainViewModel) {
+fun SettingsScreen(
+    viewModel: MainViewModel,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val headerState = rememberPullTitleHeaderState()
 
@@ -29,7 +33,10 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val isDeveloperModeEnabled by viewModel.isDeveloperModeEnabled
     var showHelpSheet by remember { mutableStateOf(false) }
 
-    ScreenColumn(nestedScrollConnection = headerState.nestedScrollConnection) {
+    ScreenColumn(
+        modifier = modifier,
+        nestedScrollConnection = headerState.nestedScrollConnection,
+    ) {
         PullTitleHeader(
             title = stringResource(R.string.settings_title),
             state = headerState,

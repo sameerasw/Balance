@@ -4,14 +4,8 @@
     <string name="app_description">Keep track of your bank balances.</string>
 
     <string name="home_header_caption">Balance</string>
-    <string name="home_section_accounts">Accounts</string>
-    <string name="home_empty_accounts_title">No accounts yet</string>
-    <string name="home_empty_accounts_desc">Accounts you add will show up here</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_activity">Activity</string>
-    <string name="activity_section_recent">Recent</string>
-    <string name="activity_empty_title">No activity yet</string>
-    <string name="activity_empty_desc">Balance changes will show up here</string>
+    <string name="home_empty_title">No transactions yet</string>
+    <string name="home_empty_desc">Add one with the ± button</string>
 
     <string name="transaction_new_title">New transaction</string>
     <string name="transaction_type_deposit">Deposit</string>
@@ -20,9 +14,6 @@
     <string name="transaction_note">Note (optional)</string>
     <string name="keypad_backspace">Delete</string>
 
-    <string name="content_desc_back">Back</string>
-    <string name="action_help_guide">Help Guide</string>
-    <string name="label_beta">BETA</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_reset_default">Reset to default</string>
@@ -34,7 +25,7 @@
     <string name="email_label">Email</string>
 
     <string name="help_section_getting_started_title">Getting Started</string>
-    <string name="help_section_getting_started_desc">Add your bank accounts to keep an eye on all your balances in one place.</string>
+    <string name="help_section_getting_started_desc">Tap the ± button to log money going in or out. Your balance updates as you type.</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_section_general">General</string>

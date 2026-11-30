@@ -30,7 +30,6 @@ import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.PullTitleHeader
-import com.sameerasw.balance.ui.components.PullTitleText
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
@@ -79,62 +78,29 @@ fun SectionLabel(text: String) {
 }
 
 @Composable
-fun HomeScreen(balanceCents: Long) {
+fun HomeScreen(
+    balanceCents: Long,
+    transactions: List<Transaction>,
+    modifier: Modifier = Modifier,
+) {
     val headerState = rememberPullTitleHeaderState()
 
-    ScreenColumn(nestedScrollConnection = headerState.nestedScrollConnection) {
+    ScreenColumn(
+        modifier = modifier,
+        nestedScrollConnection = headerState.nestedScrollConnection,
+    ) {
         PullTitleHeader(
             title = FormatUtil.formatAmount(balanceCents),
             caption = stringResource(R.string.home_header_caption),
             state = headerState,
         )
 
-        SectionLabel(stringResource(R.string.home_section_accounts))
-
-        RoundedCardContainer {
-            IconToggleItem(
-                iconRes = R.drawable.rounded_account_balance_24,
-                title = stringResource(R.string.home_empty_accounts_title),
-                description = stringResource(R.string.home_empty_accounts_desc),
-                showToggle = false,
-            )
-        }
-    }
-}
-
-@Composable
-fun ActivityScreen(
-    monthInCents: Long,
-    monthOutCents: Long,
-    transactions: List<Transaction>,
-) {
-    val headerState = rememberPullTitleHeaderState()
-
-    ScreenColumn(nestedScrollConnection = headerState.nestedScrollConnection) {
-        PullTitleHeader(
-            caption = stringResource(R.string.nav_activity),
-            state = headerState,
-        ) { style ->
-            PullTitleText(
-                text = "+" + FormatUtil.formatAmount(monthInCents),
-                style = style,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            PullTitleText(
-                text = "−" + FormatUtil.formatAmount(monthOutCents),
-                style = style,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-
-        SectionLabel(stringResource(R.string.activity_section_recent))
-
         RoundedCardContainer {
             if (transactions.isEmpty()) {
                 IconToggleItem(
                     iconRes = R.drawable.rounded_history_24,
-                    title = stringResource(R.string.activity_empty_title),
-                    description = stringResource(R.string.activity_empty_desc),
+                    title = stringResource(R.string.home_empty_title),
+                    description = stringResource(R.string.home_empty_desc),
                     showToggle = false,
                 )
             } else {
