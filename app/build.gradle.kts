@@ -89,6 +89,7 @@ dependencies {
 
     implementation(libs.androidx.graphics.shapes)
     implementation(libs.coil.compose)
+    implementation(libs.reorderable)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

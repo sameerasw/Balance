@@ -26,6 +26,7 @@ fun CategoryList(
     categories: List<Category>,
     onCategoryClick: (Category) -> Unit,
     onAddClick: () -> Unit,
+    onReorderClick: () -> Unit,
 ) {
     RoundedCardContainer {
         categories.forEach { category ->
@@ -39,14 +40,26 @@ fun CategoryList(
             title = stringResource(R.string.category_add),
             onClick = onAddClick,
             leading = {
-                Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.rounded_add_24),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
+                RowIcon(R.drawable.rounded_add_24)
             },
+        )
+        if (categories.size > 1) {
+            CategoryRow(
+                title = stringResource(R.string.category_reorder),
+                onClick = onReorderClick,
+                leading = { RowIcon(R.drawable.rounded_drag_handle_24) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun RowIcon(iconRes: Int) {
+    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
         )
     }
 }

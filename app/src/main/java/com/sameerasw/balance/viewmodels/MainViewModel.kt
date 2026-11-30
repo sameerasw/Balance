@@ -146,6 +146,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ids are one type's categories in their new order.
+    fun reorderCategories(ids: List<Long>) {
+        viewModelScope.launch { categoryRepository.reorderCategories(ids) }
+    }
+
     fun deleteCategory(id: Long) {
         val app = getApplication<Application>()
         val image = categories.value.firstOrNull { it.id == id }?.imageUri

@@ -141,10 +141,11 @@ fun CategorySheet(
     // An empty name is allowed: it makes a custom type whose transactions use their note as the title.
     val save = {
         HapticUtil.performVirtualKeyHaptic(view)
-        onSave(
-            Category(id = category?.id ?: 0, name = trimmedName, type = type, imageUri = existingImage, color = color),
-            pickedImage,
-        )
+        // Copied from the existing type so fields this sheet doesn't edit (like its position) are kept.
+        val edited =
+            category?.copy(name = trimmedName, type = type, imageUri = existingImage, color = color)
+                ?: Category(id = 0, name = trimmedName, type = type, imageUri = existingImage, color = color)
+        onSave(edited, pickedImage)
         close()
     }
 

@@ -16,6 +16,8 @@ data class CategoryEntity(
     @ColumnInfo(name = "image_uri") val imageUri: String?,
     // ARGB; null falls back to a color picked from the name.
     @ColumnInfo(name = "color") val color: Int? = null,
+    // Position within the Settings lists and the transaction carousel.
+    @ColumnInfo(name = "sort_order", defaultValue = "0") val sortOrder: Int = 0,
 )
 
 fun CategoryEntity.toDomain(): Category =
@@ -25,6 +27,7 @@ fun CategoryEntity.toDomain(): Category =
         type = TransactionType.valueOf(type),
         imageUri = imageUri,
         color = color,
+        sortOrder = sortOrder,
     )
 
 fun Category.toEntity(): CategoryEntity =
@@ -34,4 +37,5 @@ fun Category.toEntity(): CategoryEntity =
         type = type.name,
         imageUri = imageUri,
         color = color,
+        sortOrder = sortOrder,
     )

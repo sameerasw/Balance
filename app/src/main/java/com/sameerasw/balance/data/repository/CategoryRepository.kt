@@ -13,7 +13,11 @@ class CategoryRepository(context: Context) {
 
     fun observeCategories(): Flow<List<Category>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
-    suspend fun addCategory(category: Category): Long = dao.insert(category.copy(id = 0).toEntity())
+    // New categories go to the end of the list.
+    suspend fun addCategory(category: Category): Long =
+        dao.insert(category.copy(id = 0, sortOrder = dao.nextSortOrder()).toEntity())
+
+    suspend fun reorderCategories(ids: List<Long>) = dao.reorder(ids)
 
     suspend fun updateCategory(category: Category) = dao.update(category.toEntity())
 

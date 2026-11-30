@@ -44,3 +44,12 @@ val MIGRATION_2_3 =
             db.execSQL("ALTER TABLE `categories` ADD COLUMN `color` INTEGER")
         }
     }
+
+// v4: user-defined order for categories. Existing ones keep their creation order.
+val MIGRATION_3_4 =
+    object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `categories` ADD COLUMN `sort_order` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("UPDATE `categories` SET `sort_order` = `id`")
+        }
+    }

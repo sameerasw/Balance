@@ -21,6 +21,7 @@ import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.core.sheets.HelpBottomSheet
 import com.sameerasw.balance.ui.sheets.CategorySheet
+import com.sameerasw.balance.ui.sheets.ReorderCategoriesSheet
 import com.sameerasw.balance.viewmodels.MainViewModel
 
 @Composable
@@ -38,6 +39,7 @@ fun SettingsScreen(
     var showHelpSheet by remember { mutableStateOf(false) }
     val categories by viewModel.categories
     var categorySheet by remember { mutableStateOf<CategorySheetTarget?>(null) }
+    var reorderType by remember { mutableStateOf<TransactionType?>(null) }
 
     ScreenColumn(
         modifier = modifier,
@@ -49,19 +51,12 @@ fun SettingsScreen(
         )
 
         TransactionType.entries.forEach { type ->
-            SectionLabel(
-                stringResource(
-                    if (type == TransactionType.DEPOSIT) {
-                        R.string.settings_section_deposit_types
-                    } else {
-                        R.string.settings_section_withdrawal_types
-                    },
-                ),
-            )
+            SectionLabel(stringResource(type.sectionTitleRes()))
             CategoryList(
                 categories = categories.filter { it.type == type },
                 onCategoryClick = { categorySheet = CategorySheetTarget(it, it.type) },
                 onAddClick = { categorySheet = CategorySheetTarget(null, type) },
+                onReorderClick = { reorderType = type },
             )
         }
 
@@ -145,6 +140,15 @@ fun SettingsScreen(
         HelpBottomSheet(onDismissRequest = { showHelpSheet = false })
     }
 
+    reorderType?.let { type ->
+        ReorderCategoriesSheet(
+            title = stringResource(type.sectionTitleRes()),
+            categories = categories.filter { it.type == type },
+            onReorder = viewModel::reorderCategories,
+            onDismissRequest = { reorderType = null },
+        )
+    }
+
     categorySheet?.let { target ->
         key(target) {
             CategorySheet(
@@ -157,6 +161,12 @@ fun SettingsScreen(
         }
     }
 }
+
+private fun TransactionType.sectionTitleRes(): Int =
+    when (this) {
+        TransactionType.DEPOSIT -> R.string.settings_section_deposit_types
+        TransactionType.WITHDRAWAL -> R.string.settings_section_withdrawal_types
+    }
 
 private data class CategorySheetTarget(
     val category: Category?,

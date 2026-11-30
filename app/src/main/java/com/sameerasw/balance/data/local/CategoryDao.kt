@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface CategoryDao {
-    @Query("SELECT * FROM categories ORDER BY id ASC")
+    @Query("SELECT * FROM categories ORDER BY sort_order ASC, id ASC")
     fun observeAll(): Flow<List<CategoryEntity>>
 
     @Insert
@@ -17,6 +17,20 @@ interface CategoryDao {
 
     @Update
     suspend fun update(category: CategoryEntity)
+
+    @Query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories")
+    suspend fun nextSortOrder(): Int
+
+    @Query("UPDATE categories SET sort_order = :sortOrder WHERE id = :id")
+    suspend fun setSortOrder(
+        id: Long,
+        sortOrder: Int,
+    )
+
+    @Transaction
+    suspend fun reorder(ids: List<Long>) {
+        ids.forEachIndexed { index, id -> setSortOrder(id, index) }
+    }
 
     @Query("DELETE FROM categories WHERE id = :id")
     suspend fun deleteById(id: Long)
