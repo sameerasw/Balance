@@ -26,6 +26,12 @@ class SettingsRepository(context: Context) {
         prefs.edit { putBoolean(KEY_HAPTICS_ENABLED, enabled) }
     }
 
+    fun isShowTimeEnabled(): Boolean = prefs.getBoolean(KEY_SHOW_TIME, true)
+
+    fun setShowTimeEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SHOW_TIME, enabled) }
+    }
+
     fun isDeveloperModeEnabled(): Boolean = prefs.getBoolean(KEY_DEVELOPER_MODE_ENABLED, false)
 
     fun setDeveloperModeEnabled(enabled: Boolean) {
@@ -38,5 +44,6 @@ class SettingsRepository(context: Context) {
         const val KEY_BLUR_ENABLED = "blur_enabled"
         const val KEY_HAPTICS_ENABLED = "haptics_enabled"
         const val KEY_DEVELOPER_MODE_ENABLED = "developer_mode_enabled"
+        const val KEY_SHOW_TIME = "show_time"
     }
 }

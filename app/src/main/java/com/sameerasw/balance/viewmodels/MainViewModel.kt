@@ -32,6 +32,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val isBlurEnabled = mutableStateOf(true)
     val isHapticsEnabled = mutableStateOf(true)
     val isDeveloperModeEnabled = mutableStateOf(false)
+    val isShowTimeEnabled = mutableStateOf(true)
 
     val transactions = mutableStateOf<List<Transaction>>(emptyList())
 
@@ -201,6 +202,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         isBlurEnabled.value = repo.isBlurEnabled()
         isHapticsEnabled.value = repo.isHapticsEnabled()
         isDeveloperModeEnabled.value = repo.isDeveloperModeEnabled()
+        isShowTimeEnabled.value = repo.isShowTimeEnabled()
         HapticUtil.isAppHapticsEnabled.value = isHapticsEnabled.value
     }
 
@@ -218,6 +220,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         SettingsRepository(context).setHapticsEnabled(enabled)
         isHapticsEnabled.value = enabled
         HapticUtil.isAppHapticsEnabled.value = enabled
+    }
+
+    fun setShowTimeEnabled(context: Context, enabled: Boolean) {
+        SettingsRepository(context).setShowTimeEnabled(enabled)
+        isShowTimeEnabled.value = enabled
     }
 
     fun setDeveloperModeEnabled(context: Context, enabled: Boolean) {

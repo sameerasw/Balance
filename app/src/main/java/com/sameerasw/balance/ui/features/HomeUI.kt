@@ -2,6 +2,7 @@ package com.sameerasw.balance.ui.features
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -35,6 +36,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
@@ -56,6 +58,7 @@ import com.sameerasw.balance.utils.ColorUtil
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -108,6 +111,7 @@ fun HomeScreen(
     monthSummaries: List<MonthSummary>,
     transactions: List<Transaction>,
     categories: List<Category>,
+    showTime: Boolean,
     onTransactionLongClick: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -139,10 +143,18 @@ fun HomeScreen(
             val monthTransactions = transactionsByMonth[summary.month].orEmpty()
             if (monthTransactions.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    var previousDay: LocalDate? = null
                     monthTransactions.forEach { transaction ->
+                        // Like a chat app: a centered date chip before the first transaction of each day.
+                        val day = Instant.ofEpochMilli(transaction.timestamp).atZone(zone).toLocalDate()
+                        if (day != previousDay) {
+                            DateChip(transaction.timestamp, topPadding = if (previousDay == null) 0.dp else 10.dp)
+                            previousDay = day
+                        }
                         TransactionBubble(
                             transaction = transaction,
                             category = transaction.categoryId?.let { categoriesById[it] },
+                            showTime = showTime,
                             onLongClick = { onTransactionLongClick(transaction) },
                         )
                     }
@@ -268,9 +280,9 @@ private fun ChatColumn(
 fun TransactionBubble(
     transaction: Transaction,
     category: Category?,
+    showTime: Boolean,
     onLongClick: () -> Unit,
 ) {
-    val context = LocalContext.current
     val view = LocalView.current
     val editLabel = stringResource(R.string.action_edit)
     val isDeposit = transaction.type == TransactionType.DEPOSIT
@@ -295,6 +307,7 @@ fun TransactionBubble(
         verticalAlignment = Alignment.Bottom,
     ) {
         if (isDeposit) TransactionAvatar(category)
+        if (!isDeposit && showTime) TransactionTime(transaction.timestamp)
 
         Surface(
             shape = shape,
@@ -344,15 +357,49 @@ fun TransactionBubble(
                         textAlign = textAlign,
                     )
                 }
-                Text(
-                    text = FormatUtil.formatDateTime(context, transaction.timestamp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
 
+        if (isDeposit && showTime) TransactionTime(transaction.timestamp)
         if (!isDeposit) TransactionAvatar(category)
+    }
+}
+
+// Sits beside the bubble on the side away from the avatar, bottom-aligned like a chat timestamp.
+@Composable
+private fun TransactionTime(timestamp: Long) {
+    Text(
+        text = FormatUtil.formatTime(LocalContext.current, timestamp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier.padding(bottom = 2.dp),
+    )
+}
+
+@Composable
+private fun DateChip(
+    timestamp: Long,
+    topPadding: Dp,
+) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = topPadding, bottom = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ) {
+            Text(
+                text = FormatUtil.formatDate(timestamp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            )
+        }
     }
 }
 
@@ -382,4 +429,4 @@ private val AVATAR_SIZE = 36.dp
 
 // How far the collapsed header may sit over the FAB: its text leaves about this much empty space below.
 private val HEADER_BOTTOM_OVERLAP = 40.dp
-private val BUBBLE_OPPOSITE_INSET = 56.dp
+private val BUBBLE_OPPOSITE_INSET = 16.dp

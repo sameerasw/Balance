@@ -36,6 +36,7 @@ fun SettingsScreen(
     val isBlurEnabled by viewModel.isBlurEnabled
     val isHapticsEnabled by viewModel.isHapticsEnabled
     val isDeveloperModeEnabled by viewModel.isDeveloperModeEnabled
+    val isShowTimeEnabled by viewModel.isShowTimeEnabled
     var showHelpSheet by remember { mutableStateOf(false) }
     val categories by viewModel.categories
     var categorySheet by remember { mutableStateOf<CategorySheetTarget?>(null) }
@@ -88,6 +89,13 @@ fun SettingsScreen(
                 description = stringResource(R.string.desc_use_blur),
                 isChecked = isBlurEnabled,
                 onCheckedChange = { viewModel.setBlurEnabled(context, it) },
+            )
+            IconToggleItem(
+                iconRes = R.drawable.rounded_schedule_24,
+                title = stringResource(R.string.setting_show_time_title),
+                description = stringResource(R.string.setting_show_time_desc),
+                isChecked = isShowTimeEnabled,
+                onCheckedChange = { viewModel.setShowTimeEnabled(context, it) },
             )
         }
 

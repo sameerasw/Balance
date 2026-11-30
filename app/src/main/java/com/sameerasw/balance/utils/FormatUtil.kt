@@ -17,11 +17,6 @@ object FormatUtil {
             maximumFractionDigits = 2
         }.format(BigDecimal.valueOf(amountCents, 2))
 
-    fun formatDateTime(
-        context: Context,
-        timestamp: Long,
-    ): String = "${formatDate(timestamp)} · ${formatTime(context, timestamp)}"
-
     // Reads like "20th Nov, Mon".
     fun formatDate(timestamp: Long): String {
         val locale = Locale.getDefault()

@@ -61,6 +61,8 @@
     <string name="setting_pitch_black_theme_desc">Use pure black background in dark mode</string>
     <string name="label_use_blur">Use blur</string>
     <string name="desc_use_blur">Enable progressive blur elements across the UI</string>
+    <string name="setting_show_time_title">Show time</string>
+    <string name="setting_show_time_desc">Show the time next to each transaction</string>
 
     <string name="requires_following_permissions">%1$s requires following permissions</string>
     <string name="perm_action_grant">Grant Permission</string>

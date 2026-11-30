@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
             val monthSummaries by viewModel.monthSummaries
             val transactions by viewModel.transactions
             val categories by viewModel.categories
+            val isShowTimeEnabled by viewModel.isShowTimeEnabled
             var showTransactionSheet by remember { mutableStateOf(false) }
             // Held here rather than read from the view model, which clears it on save while the sheet is still closing.
             var sheetTransaction by remember { mutableStateOf<Transaction?>(null) }
@@ -121,6 +122,7 @@ class MainActivity : AppCompatActivity() {
                         monthSummaries = monthSummaries,
                         transactions = transactions,
                         categories = categories,
+                        showTime = isShowTimeEnabled,
                         onTransactionLongClick = { transaction ->
                             if (!showTransactionSheet) {
                                 sheetTransaction = transaction
