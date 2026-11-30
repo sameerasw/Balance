@@ -18,6 +18,7 @@
     <string name="transaction_type_withdraw">Withdraw</string>
     <string name="transaction_amount">Amount</string>
     <string name="transaction_note">Note (optional)</string>
+    <string name="keypad_backspace">Delete</string>
 
     <string name="content_desc_back">Back</string>
     <string name="action_help_guide">Help Guide</string>

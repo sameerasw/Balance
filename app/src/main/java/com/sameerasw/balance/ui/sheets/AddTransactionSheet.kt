@@ -1,5 +1,11 @@
 package com.sameerasw.balance.ui.sheets
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,41 +18,37 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.ui.components.DigitKeypad
 import com.sameerasw.balance.ui.core.pickers.SegmentedPicker
 import com.sameerasw.balance.ui.core.sheets.BalanceBottomSheet
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -60,7 +62,7 @@ fun AddTransactionSheet(
     var amountText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     val amountCents = FormatUtil.parseAmountToCents(amountText)
-    val amountFocusRequester = remember { FocusRequester() }
+    var isNoteFocused by remember { mutableStateOf(false) }
     val typeLabels = TransactionType.entries.associateWith { stringResource(it.labelRes()) }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -68,11 +70,10 @@ fun AddTransactionSheet(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    // Focusing before the sheet settles makes the keyboard race the slide-in animation.
-    LaunchedEffect(sheetState) {
-        snapshotFlow { sheetState.currentValue == SheetValue.Expanded && sheetState.targetValue == SheetValue.Expanded }
-            .first { it }
-        amountFocusRequester.requestFocus()
+    val amountDescription = stringResource(R.string.transaction_amount) + " " + amountText.ifEmpty { "0" }
+
+    val updateAmount: (String) -> Unit = { next ->
+        if (FormatUtil.isValidAmountInput(next)) amountText = next
     }
 
     val close: () -> Unit = {
@@ -125,44 +126,42 @@ fun AddTransactionSheet(
                 cornerShape = MaterialTheme.shapes.extraLarge.bottomEnd,
             )
 
-            OutlinedTextField(
-                value = amountText,
-                onValueChange = { if (FormatUtil.isValidAmountInput(it)) amountText = it },
+            val accent =
+                if (type == TransactionType.DEPOSIT) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+
+            Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .focusRequester(amountFocusRequester),
-                label = { Text(stringResource(R.string.transaction_amount)) },
-                prefix = {
-                    Text(
-                        text = if (type == TransactionType.DEPOSIT) "+" else "−",
-                        style = MaterialTheme.typography.displaySmall.copy(fontFamily = GoogleSansFlexRounded),
-                        color =
-                            if (type == TransactionType.DEPOSIT) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                    )
-                },
-                textStyle =
-                    MaterialTheme.typography.displaySmall.copy(
-                        fontFamily = GoogleSansFlexRounded,
-                        textAlign = TextAlign.End,
-                    ),
-                singleLine = true,
-                shape = MaterialTheme.shapes.large,
-                keyboardOptions =
-                    KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal,
-                        imeAction = ImeAction.Next,
-                    ),
-            )
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                        ) { focusManager.clearFocus() }
+                        .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (type == TransactionType.DEPOSIT) "+" else "−",
+                    style = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded),
+                    color = accent,
+                )
+                Text(
+                    text = amountText.ifEmpty { "0" },
+                    style = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded),
+                    color = if (amountText.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    modifier = Modifier.semantics { contentDescription = amountDescription },
+                )
+            }
 
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isNoteFocused = it.isFocused },
                 label = { Text(stringResource(R.string.transaction_note)) },
                 singleLine = true,
                 shape = MaterialTheme.shapes.large,
@@ -171,8 +170,20 @@ fun AddTransactionSheet(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Done,
                     ),
-                keyboardActions = KeyboardActions(onDone = { save() }),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
             )
+
+            AnimatedVisibility(
+                visible = !isNoteFocused,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                DigitKeypad(
+                    onDigit = { digit -> updateAmount(if (amountText == "0") digit.toString() else amountText + digit) },
+                    onDecimal = { updateAmount(if (amountText.isEmpty()) "0." else "$amountText.") },
+                    onBackspace = { amountText = amountText.dropLast(1) },
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
