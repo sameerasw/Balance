@@ -53,6 +53,9 @@ object FormatUtil {
         return cents.takeIf { it > 0 }
     }
 
+    // Plain keypad text for an amount, without grouping or trailing zeros: 1250 -> "12.5".
+    fun amountToInput(amountCents: Long): String = BigDecimal.valueOf(amountCents, 2).stripTrailingZeros().toPlainString()
+
     fun isValidAmountInput(input: String): Boolean = input.isEmpty() || AMOUNT_INPUT.matches(input)
 
     private val AMOUNT_INPUT = Regex("^\\d{0,12}(\\.\\d{0,2})?$")

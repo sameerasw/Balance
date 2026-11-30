@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
+import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.DigitKeypad
@@ -62,12 +63,12 @@ fun AddTransactionSheet(
     onDismissRequest: () -> Unit,
     onSave: (type: TransactionType, amountCents: Long, note: String) -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit = {},
-    initialType: TransactionType = TransactionType.WITHDRAWAL,
+    transaction: Transaction? = null,
 ) {
     val view = LocalView.current
-    var type by remember { mutableStateOf(initialType) }
-    var amountText by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var type by remember { mutableStateOf(transaction?.type ?: TransactionType.WITHDRAWAL) }
+    var amountText by remember { mutableStateOf(transaction?.let { FormatUtil.amountToInput(it.amountCents) } ?: "") }
+    var note by remember { mutableStateOf(transaction?.note ?: "") }
     val amountCents = FormatUtil.parseAmountToCents(amountText)
     var isNoteFocused by remember { mutableStateOf(false) }
     val typeLabels = TransactionType.entries.associateWith { stringResource(it.labelRes()) }

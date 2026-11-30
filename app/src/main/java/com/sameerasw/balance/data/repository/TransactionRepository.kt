@@ -29,4 +29,6 @@ class TransactionRepository(context: Context) {
                 timestamp = timestamp,
             ).toEntity(),
         )
+
+    suspend fun updateTransaction(transaction: Transaction) = dao.update(transaction.toEntity())
 }

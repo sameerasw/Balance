@@ -28,11 +28,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val draft = mutableStateOf<TransactionDraft?>(null)
 
+    // The saved transaction the draft replaces while editing; its amount is taken out of the preview.
+    val editingTransaction = mutableStateOf<Transaction?>(null)
+
     // Set once a draft is saved; the draft is dropped in the same update that delivers the saved
     // row, so the totals never count it twice or flick back while Room is writing.
     private var isDraftCommitted = false
 
-    val projectedBalanceCents = derivedStateOf { balanceCents.value + (draft.value?.signedAmountCents ?: 0) }
+    val projectedBalanceCents =
+        derivedStateOf {
+            balanceCents.value -
+                (editingTransaction.value?.signedAmountCents ?: 0) +
+                (draft.value?.signedAmountCents ?: 0)
+        }
 
     init {
         viewModelScope.launch {
@@ -40,6 +48,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 transactions.value = it
                 if (isDraftCommitted) {
                     draft.value = null
+                    editingTransaction.value = null
                     isDraftCommitted = false
                 }
             }
@@ -50,8 +59,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!isDraftCommitted) draft.value = newDraft
     }
 
+    fun startEditing(transaction: Transaction) {
+        if (isDraftCommitted) return
+        editingTransaction.value = transaction
+        draft.value = TransactionDraft(transaction.type, transaction.amountCents)
+    }
+
     fun clearDraft() {
-        if (!isDraftCommitted) draft.value = null
+        if (!isDraftCommitted) {
+            draft.value = null
+            editingTransaction.value = null
+        }
     }
 
     fun addTransaction(
@@ -62,6 +80,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (draft.value != null) isDraftCommitted = true
         viewModelScope.launch {
             transactionRepository.addTransaction(type, amountCents, note)
+        }
+    }
+
+    // Keeps the original timestamp so an edited transaction stays in its place in the list.
+    fun updateTransaction(
+        original: Transaction,
+        type: TransactionType,
+        amountCents: Long,
+        note: String,
+    ) {
+        isDraftCommitted = true
+        viewModelScope.launch {
+            transactionRepository.updateTransaction(original.copy(type = type, amountCents = amountCents, note = note))
         }
     }
 

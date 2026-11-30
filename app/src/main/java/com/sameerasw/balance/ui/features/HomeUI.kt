@@ -1,5 +1,6 @@
 package com.sameerasw.balance.ui.features
 
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -22,9 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,7 @@ import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.FormatUtil
+import com.sameerasw.balance.utils.HapticUtil
 
 @Composable
 fun ScreenColumn(
@@ -83,6 +87,7 @@ fun SectionLabel(text: String) {
 fun HomeScreen(
     balanceCents: Long,
     transactions: List<Transaction>,
+    onTransactionLongClick: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val headerState = rememberPullTitleHeaderState()
@@ -109,7 +114,10 @@ fun HomeScreen(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 transactions.forEach { transaction ->
-                    TransactionBubble(transaction)
+                    TransactionBubble(
+                        transaction = transaction,
+                        onLongClick = { onTransactionLongClick(transaction) },
+                    )
                 }
             }
         }
@@ -118,8 +126,13 @@ fun HomeScreen(
 
 // Deposits sit on the left and withdrawals on the right, like the two sides of a conversation.
 @Composable
-fun TransactionBubble(transaction: Transaction) {
+fun TransactionBubble(
+    transaction: Transaction,
+    onLongClick: () -> Unit,
+) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val editLabel = stringResource(R.string.action_edit)
     val isDeposit = transaction.type == TransactionType.DEPOSIT
     val accent = if (isDeposit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
     val shape =
@@ -143,6 +156,19 @@ fun TransactionBubble(transaction: Transaction) {
         Surface(
             shape = shape,
             color = MaterialTheme.colorScheme.surfaceBright,
+            modifier =
+                Modifier
+                    .clip(shape)
+                    .combinedClickable(
+                        onClickLabel = null,
+                        onLongClickLabel = editLabel,
+                        onLongClick = {
+                            HapticUtil.performHeavyHaptic(view)
+                            onLongClick()
+                        },
+                        hapticFeedbackEnabled = false,
+                        onClick = {},
+                    ),
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),

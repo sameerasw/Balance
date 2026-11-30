@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
 import com.sameerasw.balance.ui.components.LongPressFab
@@ -89,7 +91,9 @@ class MainActivity : AppCompatActivity() {
             val isBlurEnabled by viewModel.isBlurEnabled
             val balanceCents by viewModel.projectedBalanceCents
             val transactions by viewModel.transactions
-            var showAddTransactionSheet by remember { mutableStateOf(false) }
+            var showTransactionSheet by remember { mutableStateOf(false) }
+            // Held here rather than read from the view model, which clears it on save while the sheet is still closing.
+            var sheetTransaction by remember { mutableStateOf<Transaction?>(null) }
 
             val entranceProgress = remember { Animatable(0f) }
             LaunchedEffect(Unit) {
@@ -112,6 +116,13 @@ class MainActivity : AppCompatActivity() {
                     HomeScreen(
                         balanceCents = balanceCents,
                         transactions = transactions,
+                        onTransactionLongClick = { transaction ->
+                            if (!showTransactionSheet) {
+                                sheetTransaction = transaction
+                                viewModel.startEditing(transaction)
+                                showTransactionSheet = true
+                            }
+                        },
                         modifier =
                             scrollContentModifier
                                 .offset { IntOffset(0, contentOffsetY.toInt()) }
@@ -121,7 +132,10 @@ class MainActivity : AppCompatActivity() {
                     LongPressFab(
                         iconRes = R.drawable.rounded_plus_minus_24,
                         contentDescription = stringResource(R.string.transaction_new_title),
-                        onClick = { showAddTransactionSheet = true },
+                        onClick = {
+                            sheetTransaction = null
+                            showTransactionSheet = true
+                        },
                         onLongClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
                         onLongClickLabel = stringResource(R.string.settings_title),
                         modifier =
@@ -134,17 +148,26 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
 
-                if (showAddTransactionSheet) {
-                    AddTransactionSheet(
-                        onDismissRequest = {
-                            viewModel.clearDraft()
-                            showAddTransactionSheet = false
-                        },
-                        onDraftChange = viewModel::updateDraft,
-                        onSave = { type, amountCents, note ->
-                            viewModel.addTransaction(type, amountCents, note)
-                        },
-                    )
+                if (showTransactionSheet) {
+                    // Keyed so switching between new and edited transactions starts from fresh sheet state.
+                    key(sheetTransaction?.id) {
+                        val original = sheetTransaction
+                        AddTransactionSheet(
+                            transaction = original,
+                            onDismissRequest = {
+                                viewModel.clearDraft()
+                                showTransactionSheet = false
+                            },
+                            onDraftChange = viewModel::updateDraft,
+                            onSave = { type, amountCents, note ->
+                                if (original != null) {
+                                    viewModel.updateTransaction(original, type, amountCents, note)
+                                } else {
+                                    viewModel.addTransaction(type, amountCents, note)
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
