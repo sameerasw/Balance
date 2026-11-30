@@ -3,10 +3,12 @@ package com.sameerasw.balance.viewmodels
 import android.app.Application
 import android.content.Context
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.sameerasw.balance.R
 import com.sameerasw.balance.data.repository.CategoryRepository
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
@@ -119,7 +121,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val app = getApplication<Application>()
         val previousImage = categories.value.firstOrNull { it.id == category.id }?.imageUri
         viewModelScope.launch {
-            val imagePath = pickedImage?.let { CategoryImageStore.import(app, it) } ?: category.imageUri
+            val imported = pickedImage?.let { CategoryImageStore.import(app, it) }
+            if (pickedImage != null && imported == null) {
+                Toast.makeText(app, R.string.category_image_failed, Toast.LENGTH_SHORT).show()
+            }
+            val imagePath = imported ?: category.imageUri
             val saved = category.copy(imageUri = imagePath)
             if (saved.id == 0L) categoryRepository.addCategory(saved) else categoryRepository.updateCategory(saved)
             if (previousImage != null && previousImage != imagePath) CategoryImageStore.delete(app, previousImage)

@@ -1,6 +1,15 @@
 package com.sameerasw.balance.ui.sheets
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.text.input.KeyboardType
+import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenu
+import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenuItem
+import com.sameerasw.balance.utils.CategoryImageStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -74,7 +83,11 @@ fun CategorySheet(
     var type by remember { mutableStateOf(category?.type ?: defaultType) }
     var color by remember { mutableStateOf(category?.color) }
     var existingImage by remember { mutableStateOf(category?.imageUri) }
+    // A device content URI from the photo picker or an http(s) link; copied into app storage on save.
     var pickedImage by remember { mutableStateOf<Uri?>(null) }
+    var showImageMenu by remember { mutableStateOf(false) }
+    var showLinkField by remember { mutableStateOf(false) }
+    var linkText by remember { mutableStateOf("") }
     val trimmedName = name.trim()
     val preview = Category(id = 0, name = trimmedName, type = type, imageUri = existingImage, color = color)
     val previewImage: Any? = pickedImage ?: preview.imageModel
@@ -82,12 +95,27 @@ fun CategorySheet(
 
     val imagePicker =
         rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            if (uri != null) pickedImage = uri
+            if (uri != null) {
+                pickedImage = uri
+                showLinkField = false
+                linkText = ""
+            }
         }
-    val pickImage = {
-        HapticUtil.performUIHaptic(view)
+    val pickFromDevice = {
         imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
+    val openImageMenu = {
+        HapticUtil.performUIHaptic(view)
+        showImageMenu = true
+    }
+    val removeImage = {
+        HapticUtil.performUIHaptic(view)
+        pickedImage = null
+        existingImage = null
+        linkText = ""
+        showLinkField = false
+    }
+    val linkFocusRequester = remember { FocusRequester() }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -145,19 +173,11 @@ fun CategorySheet(
                         modifier =
                             Modifier
                                 .clip(CircleShape)
-                                .clickable(onClickLabel = stringResource(R.string.category_pick_image), onClick = pickImage),
+                                .clickable(onClickLabel = stringResource(R.string.category_pick_image), onClick = openImageMenu),
                     )
                     // Adds an image when there is none, removes it when there is one.
                     FilledIconButton(
-                        onClick = {
-                            if (hasImage) {
-                                HapticUtil.performUIHaptic(view)
-                                pickedImage = null
-                                existingImage = null
-                            } else {
-                                pickImage()
-                            }
-                        },
+                        onClick = { if (hasImage) removeImage() else openImageMenu() },
                         modifier =
                             Modifier
                                 .align(Alignment.BottomEnd)
@@ -172,6 +192,32 @@ fun CategorySheet(
                             contentDescription =
                                 stringResource(if (hasImage) R.string.category_remove_image else R.string.category_pick_image),
                             modifier = Modifier.size(16.dp),
+                        )
+                    }
+
+                    SegmentedDropdownMenu(
+                        expanded = showImageMenu,
+                        onDismissRequest = { showImageMenu = false },
+                    ) {
+                        SegmentedDropdownMenuItem(
+                            text = { Text(stringResource(R.string.category_image_from_device)) },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.rounded_add_photo_alternate_24),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = pickFromDevice,
+                        )
+                        SegmentedDropdownMenuItem(
+                            text = { Text(stringResource(R.string.category_image_from_link)) },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.rounded_globe_24),
+                                    contentDescription = null,
+                                )
+                            },
+                            onClick = { showLinkField = true },
                         )
                     }
                 }
@@ -191,6 +237,41 @@ fun CategorySheet(
                             imeAction = ImeAction.Done,
                         ),
                     keyboardActions = KeyboardActions(onDone = { save() }),
+                )
+            }
+
+            AnimatedVisibility(
+                visible = showLinkField,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                LaunchedEffect(Unit) { linkFocusRequester.requestFocus() }
+                val isValidLink = CategoryImageStore.isWebUrl(linkText)
+                OutlinedTextField(
+                    value = linkText,
+                    onValueChange = { text ->
+                        linkText = text
+                        pickedImage =
+                            when {
+                                CategoryImageStore.isWebUrl(text) -> Uri.parse(text.trim())
+                                pickedImage?.scheme?.startsWith("http") == true -> null
+                                else -> pickedImage
+                            }
+                    },
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(linkFocusRequester),
+                    label = { Text(stringResource(R.string.category_image_link)) },
+                    isError = linkText.isNotBlank() && !isValidLink,
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.large,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Uri,
+                            imeAction = ImeAction.Done,
+                        ),
+                    keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 )
             }
 
