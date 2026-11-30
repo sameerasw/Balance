@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -168,6 +169,7 @@ fun TransactionEditContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SharedAmount(
+                keyPrefix = sharedKeyPrefix(transaction?.id),
                 sign = if (type == TransactionType.DEPOSIT) "+" else "−",
                 digits = FormatUtil.formatInputForDisplay(amountText),
                 signColor = accent,
@@ -360,36 +362,35 @@ private fun DateTimePill(
     }
 }
 
-// The sign and every amount character are separate shared elements, keyed by position from the left,
-// so matching digits slide between the details and edit layouts instead of the whole number fading.
+// The sign and every amount character are separate shared elements, keyed by position from the left
+// within one transaction (keyPrefix), so matching digits travel between the bubble, the details and
+// the edit layouts, scaling between their sizes, instead of the whole number fading.
 @Composable
-internal fun SharedAmount(
+fun SharedAmount(
+    keyPrefix: String,
     sign: String,
     digits: String,
     signColor: Color,
     digitsColor: Color,
     modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded),
 ) {
-    val style = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded)
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         RollingText(
             text = sign,
             style = style,
             color = signColor,
-            slotModifier = { Modifier.sheetSharedElement(SHARED_AMOUNT_SIGN) },
+            slotModifier = { Modifier.sheetSharedText("amount_sign_$keyPrefix") },
         )
         RollingText(
             text = digits,
             style = style,
             color = digitsColor,
             anchorEnd = false,
-            slotModifier = { slotKey -> Modifier.sheetSharedElement("$SHARED_AMOUNT_CHAR$slotKey") },
+            slotModifier = { slotKey -> Modifier.sheetSharedText("amount_char_${keyPrefix}_$slotKey") },
         )
     }
 }
-
-internal const val SHARED_AMOUNT_SIGN = "amount_sign"
-internal const val SHARED_AMOUNT_CHAR = "amount_char_"
 internal const val SHARED_BALANCE = "balance"
 internal const val SHARED_DATE = "date"
 internal const val SHARED_TIME = "time"

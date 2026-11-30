@@ -7,18 +7,24 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,9 +47,15 @@ import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
 import com.sameerasw.balance.ui.components.LongPressFab
 import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
+import com.sameerasw.balance.ui.components.LongPressFabHeight
 import com.sameerasw.balance.ui.features.HomeScreen
-import com.sameerasw.balance.ui.sheets.TransactionSheet
+import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
+import com.sameerasw.balance.ui.sheets.LocalSheetSharedTransitionScope
+import com.sameerasw.balance.ui.sheets.TransactionSheetHost
 import com.sameerasw.balance.ui.sheets.TransactionSheetMode
+import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
+import com.sameerasw.balance.ui.sheets.sheetSharedContainer
+import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
 import com.sameerasw.balance.ui.theme.BalanceTheme
 import com.sameerasw.balance.utils.setupEdgeToEdge
 import com.sameerasw.balance.viewmodels.MainViewModel
@@ -118,52 +130,65 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
+            // One transition for the sheet drives the bubbles, the FAB and the sheet itself, which is what
+            // lets the tapped bubble (or the FAB) morph into the sheet and back.
+            val sheetTransition = updateTransition(sheetTarget, label = "transaction_sheet")
+
             BalanceTheme(pitchBlackTheme = isPitchBlackThemeEnabled) {
-                BlurredScreen(isBlurEnabled = isBlurEnabled) { scrollContentModifier ->
-                    val contentOffsetY = with(density) { (1f - entranceProgress.value) * 300.dp.toPx() }
-                    val fabOffsetY = with(density) { (1f - entranceProgress.value) * 150.dp.toPx() }
+                SharedTransitionLayout {
+                    CompositionLocalProvider(LocalSheetSharedTransitionScope provides this) {
+                        BlurredScreen(isBlurEnabled = isBlurEnabled) { scrollContentModifier ->
+                            val contentOffsetY = with(density) { (1f - entranceProgress.value) * 300.dp.toPx() }
+                            val fabOffsetY = with(density) { (1f - entranceProgress.value) * 150.dp.toPx() }
 
-                    HomeScreen(
-                        balanceCents = balanceCents,
-                        monthSummaries = monthSummaries,
-                        transactions = transactions,
-                        categories = categories,
-                        showTime = isShowTimeEnabled,
-                        onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS) },
-                        onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT) },
-                        modifier =
-                            scrollContentModifier
-                                .offset { IntOffset(0, contentOffsetY.toInt()) }
-                                .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
-                    )
+                            HomeScreen(
+                                balanceCents = balanceCents,
+                                monthSummaries = monthSummaries,
+                                transactions = transactions,
+                                categories = categories,
+                                showTime = isShowTimeEnabled,
+                                sheetTransition = sheetTransition,
+                                onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS) },
+                                onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT) },
+                                modifier =
+                                    scrollContentModifier
+                                        .offset { IntOffset(0, contentOffsetY.toInt()) }
+                                        .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
+                            )
 
-                    LongPressFab(
-                        iconRes = R.drawable.rounded_plus_minus_24,
-                        contentDescription = stringResource(R.string.transaction_new_title),
-                        onClick = { openSheet(null, TransactionSheetMode.EDIT) },
-                        onLongClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
-                        onLongClickLabel = stringResource(R.string.settings_title),
-                        modifier =
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .windowInsetsPadding(WindowInsets.navigationBars)
-                                .padding(bottom = LongPressFabBottomMargin)
-                                .offset { IntOffset(0, fabOffsetY.toInt()) }
-                                .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
-                    )
-                }
+                            // Morphs into the sheet when adding a new transaction.
+                            sheetTransition.AnimatedVisibility(
+                                visible = { !(it != null && it.transactionId == null) },
+                                enter = fadeIn(),
+                                exit = fadeOut(),
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .windowInsetsPadding(WindowInsets.navigationBars)
+                                        .padding(bottom = LongPressFabBottomMargin)
+                                        .offset { IntOffset(0, fabOffsetY.toInt()) }
+                                        .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
+                            ) {
+                                CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
+                                    LongPressFab(
+                                        iconRes = R.drawable.rounded_plus_minus_24,
+                                        contentDescription = stringResource(R.string.transaction_new_title),
+                                        onClick = { openSheet(null, TransactionSheetMode.EDIT) },
+                                        onLongClick = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
+                                        onLongClickLabel = stringResource(R.string.settings_title),
+                                        modifier = Modifier.sheetSharedContainer(sheetSurfaceKey(null), RoundedCornerShape(LongPressFabHeight / 2)),
+                                    )
+                                }
+                            }
+                        }
 
-                sheetTarget?.let { target ->
-                    // Looked up by id so the sheet always shows the latest saved version.
-                    val transaction = target.transactionId?.let { id -> transactions.firstOrNull { it.id == id } }
-                    // Keyed so each opening starts from fresh sheet state.
-                    key(target) {
-                        TransactionSheet(
-                            transaction = transaction,
-                            startMode = target.mode,
+                        TransactionSheetHost(
+                            transition = sheetTransition,
+                            transactions = transactions,
                             categories = categories,
                             balanceCents = balanceCents,
-                            balanceAfterCents = transaction?.let { viewModel.balanceAfter(it) } ?: balanceCents,
+                            balanceAfter = viewModel::balanceAfter,
+                            onTargetChange = { sheetTarget = it },
                             onStartEditing = viewModel::startEditing,
                             onStopEditing = viewModel::clearDraft,
                             onDraftChange = viewModel::updateDraft,
@@ -174,10 +199,6 @@ class MainActivity : AppCompatActivity() {
                                     viewModel.addTransaction(type, amountCents, note, categoryId, timestamp)
                                 }
                             },
-                            onDismissRequest = {
-                                viewModel.clearDraft()
-                                sheetTarget = null
-                            },
                         )
                     }
                 }
@@ -185,8 +206,3 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
-
-private data class TransactionSheetTarget(
-    val transactionId: Long?,
-    val mode: TransactionSheetMode,
-)

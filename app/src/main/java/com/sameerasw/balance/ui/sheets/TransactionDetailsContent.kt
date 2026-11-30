@@ -96,6 +96,7 @@ fun TransactionDetailsContent(
         }
 
         SharedAmount(
+            keyPrefix = sharedKeyPrefix(transaction.id),
             sign = if (isDeposit) "+" else "−",
             digits = FormatUtil.formatAmount(transaction.amountCents),
             signColor = amountColor(isDeposit),

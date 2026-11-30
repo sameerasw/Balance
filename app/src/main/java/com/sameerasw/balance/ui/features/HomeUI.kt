@@ -1,11 +1,15 @@
 package com.sameerasw.balance.ui.features
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Transition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -13,11 +17,12 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,8 +30,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -44,13 +52,19 @@ import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.LongPressFabBottomMargin
 import com.sameerasw.balance.ui.components.LongPressFabHeight
-import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.SquiggleDivider
+import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
+import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
+import com.sameerasw.balance.ui.sheets.SharedAmount
+import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
+import com.sameerasw.balance.ui.sheets.sharedKeyPrefix
+import com.sameerasw.balance.ui.sheets.sheetSharedContainer
+import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.ui.theme.amountColor
 import com.sameerasw.balance.ui.theme.readablePastel
@@ -111,71 +125,137 @@ fun HomeScreen(
     transactions: List<Transaction>,
     categories: List<Category>,
     showTime: Boolean,
+    sheetTransition: Transition<TransactionSheetTarget?>?,
     onTransactionClick: (Transaction) -> Unit,
     onTransactionLongClick: (Transaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val headerState = rememberPullTitleHeaderState(fromBottom = true)
+    val categoriesById = categories.associateBy { it.id }
+    val entries = remember(transactions, monthSummaries) { buildChatEntries(transactions, monthSummaries) }
+    val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
+    // The header's text is centered with empty space below it, so only part of the FAB's height
+    // needs reserving for the balance to clear it.
+    val bottomInset =
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
+            LongPressFabBottomMargin + LongPressFabHeight - HEADER_BOTTOM_OVERLAP
 
     // Laid out like a chat: oldest at the top, newest just above the balance header at the bottom.
-    ChatColumn(
-        modifier = modifier,
-        nestedScrollConnection = headerState.nestedScrollConnection,
+    // A reverse-layout LazyColumn rather than a reverse-scrolling Column: shared elements read the
+    // lookahead position, which reverse verticalScroll reported wrongly, so the sheet closed into the
+    // wrong spot before snapping onto the bubble.
+    LazyColumn(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .nestedScroll(headerState.nestedScrollConnection),
+        reverseLayout = true,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset),
     ) {
-        if (transactions.isEmpty()) {
-            RoundedCardContainer {
-                IconToggleItem(
-                    iconRes = R.drawable.rounded_history_24,
-                    title = stringResource(R.string.home_empty_title),
-                    description = stringResource(R.string.home_empty_desc),
-                    showToggle = false,
-                )
-            }
+        // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
+        item(key = "header") {
+            PullTitleHeader(
+                title = FormatUtil.formatAmount(balanceCents),
+                caption = stringResource(R.string.home_header_caption),
+                state = headerState,
+                modifier = Modifier.padding(top = BLOCK_GAP),
+            )
         }
-
-        val categoriesById = categories.associateBy { it.id }
-        val zone = ZoneId.systemDefault()
-        // The list comes newest first; a chat reads oldest to newest downwards.
-        val transactionsByMonth =
-            transactions.asReversed().groupBy { YearMonth.from(Instant.ofEpochMilli(it.timestamp).atZone(zone)) }
-
-        monthSummaries.forEachIndexed { index, summary ->
-            val monthTransactions = transactionsByMonth[summary.month].orEmpty()
-            if (monthTransactions.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    var previousDay: LocalDate? = null
-                    monthTransactions.forEach { transaction ->
-                        // Like a chat app: a centered date chip before the first transaction of each day.
-                        val day = Instant.ofEpochMilli(transaction.timestamp).atZone(zone).toLocalDate()
-                        if (day != previousDay) {
-                            DateChip(transaction.timestamp, topPadding = if (previousDay == null) 0.dp else 10.dp)
-                            previousDay = day
+        items(entries.asReversed(), key = { it.key }) { entry ->
+            Box(modifier = Modifier.padding(top = entry.topGap)) {
+                when (entry) {
+                    is ChatEntry.Empty ->
+                        RoundedCardContainer {
+                            IconToggleItem(
+                                iconRes = R.drawable.rounded_history_24,
+                                title = stringResource(R.string.home_empty_title),
+                                description = stringResource(R.string.home_empty_desc),
+                                showToggle = false,
+                            )
                         }
+
+                    is ChatEntry.Day -> DateChip(entry.timestamp)
+
+                    is ChatEntry.Bubble ->
                         TransactionBubble(
-                            transaction = transaction,
-                            category = transaction.categoryId?.let { categoriesById[it] },
+                            transaction = entry.transaction,
+                            category = entry.transaction.categoryId?.let { categoriesById[it] },
                             showTime = showTime,
-                            onClick = { onTransactionClick(transaction) },
-                            onLongClick = { onTransactionLongClick(transaction) },
+                            sheetTransition = sheetTransition,
+                            onClick = { onTransactionClick(entry.transaction) },
+                            onLongClick = { onTransactionLongClick(entry.transaction) },
                         )
-                    }
+
+                    is ChatEntry.Totals -> MonthTotals(monthInCents = entry.summary.inCents, monthOutCents = entry.summary.outCents)
+
+                    is ChatEntry.EndBalance -> MonthEndBalance(entry.summary)
                 }
             }
-
-            MonthTotals(monthInCents = summary.inCents, monthOutCents = summary.outCents)
-
-            // The last month's closing balance is what the header below already shows.
-            if (index < monthSummaries.lastIndex) {
-                MonthEndBalance(summary)
-            }
         }
-
-        PullTitleHeader(
-            title = FormatUtil.formatAmount(balanceCents),
-            caption = stringResource(R.string.home_header_caption),
-            state = headerState,
-        )
     }
+}
+
+// One row of the chat list. topGap is the space above it, reproducing the old column spacing:
+// tight between bubbles of a day, wider between blocks.
+private sealed interface ChatEntry {
+    val key: String
+    val topGap: Dp
+
+    data object Empty : ChatEntry {
+        override val key = "empty"
+        override val topGap = 0.dp
+    }
+
+    data class Day(val timestamp: Long, val date: LocalDate, override val topGap: Dp) : ChatEntry {
+        override val key = "day_$date"
+    }
+
+    data class Bubble(val transaction: Transaction) : ChatEntry {
+        override val key = "tx_${transaction.id}"
+        override val topGap = BUBBLE_GAP
+    }
+
+    data class Totals(val summary: MonthSummary) : ChatEntry {
+        override val key = "totals_${summary.month}"
+        override val topGap = BLOCK_GAP
+    }
+
+    data class EndBalance(val summary: MonthSummary) : ChatEntry {
+        override val key = "end_${summary.month}"
+        override val topGap = BLOCK_GAP
+    }
+}
+
+// Top-to-bottom order: each month's days and transactions (oldest first), its totals, then the
+// balance at its end; the last month skips that, since the header right below already shows it.
+private fun buildChatEntries(
+    transactions: List<Transaction>,
+    monthSummaries: List<MonthSummary>,
+): List<ChatEntry> {
+    val zone = ZoneId.systemDefault()
+    val entries = mutableListOf<ChatEntry>()
+    if (transactions.isEmpty()) entries += ChatEntry.Empty
+
+    // The list comes newest first; a chat reads oldest to newest downwards.
+    val transactionsByMonth =
+        transactions.asReversed().groupBy { YearMonth.from(Instant.ofEpochMilli(it.timestamp).atZone(zone)) }
+
+    monthSummaries.forEachIndexed { index, summary ->
+        var previousDay: LocalDate? = null
+        transactionsByMonth[summary.month].orEmpty().forEach { transaction ->
+            // Like a chat app: a centered date chip before the first transaction of each day.
+            val day = Instant.ofEpochMilli(transaction.timestamp).atZone(zone).toLocalDate()
+            if (day != previousDay) {
+                val isFirstEntry = entries.isEmpty()
+                entries += ChatEntry.Day(transaction.timestamp, day, topGap = if (isFirstEntry) 0.dp else BLOCK_GAP)
+                previousDay = day
+            }
+            entries += ChatEntry.Bubble(transaction)
+        }
+        entries += ChatEntry.Totals(summary)
+        if (index < monthSummaries.lastIndex) entries += ChatEntry.EndBalance(summary)
+    }
+    return entries
 }
 
 // A squiggle across the screen, then a month's money in (left, the deposit side) and money out
@@ -235,47 +315,6 @@ private fun MonthEndBalance(summary: MonthSummary) {
     }
 }
 
-// Bottom-anchored scrolling column: it opens scrolled to the end, and content shorter than the
-// screen sits at the bottom instead of the top.
-@Composable
-private fun ChatColumn(
-    nestedScrollConnection: NestedScrollConnection,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    // Measured outside the scroll: inside it the height is unbounded.
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val viewportHeight = maxHeight
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .nestedScroll(nestedScrollConnection)
-                    .verticalScroll(rememberScrollState(), reverseScrolling = true)
-                    .heightIn(min = viewportHeight)
-                    .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
-        ) {
-            Spacer(
-                modifier =
-                    Modifier.height(
-                        WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
-                    ),
-            )
-            content()
-            // The header's text is centered with empty space below it, so only part of the FAB's
-            // height needs reserving for the balance to clear it.
-            Spacer(
-                modifier =
-                    Modifier.height(
-                        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                            LongPressFabBottomMargin + LongPressFabHeight - HEADER_BOTTOM_OVERLAP,
-                    ),
-            )
-        }
-    }
-}
-
 // Deposits sit on the left and withdrawals on the right, like the two sides of a conversation.
 @Composable
 fun TransactionBubble(
@@ -284,6 +323,7 @@ fun TransactionBubble(
     showTime: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    sheetTransition: Transition<TransactionSheetTarget?>? = null,
 ) {
     val view = LocalView.current
     val editLabel = stringResource(R.string.action_edit)
@@ -312,56 +352,86 @@ fun TransactionBubble(
         if (isDeposit) TransactionAvatar(category)
         if (!isDeposit && showTime) TransactionTime(transaction.timestamp)
 
-        Surface(
-            shape = shape,
-            color = MaterialTheme.colorScheme.surfaceBright,
-            modifier =
-                Modifier
-                    .weight(1f, fill = false)
-                    .clip(shape)
-                    .combinedClickable(
-                        onClickLabel = detailsLabel,
-                        onLongClickLabel = editLabel,
-                        onLongClick = {
-                            HapticUtil.performHeavyHaptic(view)
-                            onLongClick()
-                        },
-                        hapticFeedbackEnabled = false,
-                        onClick = {
-                            HapticUtil.performUIHaptic(view)
-                            onClick()
-                        },
-                    ),
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                horizontalAlignment = if (isDeposit) Alignment.Start else Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+        val bubbleSurface: @Composable (Modifier) -> Unit = { surfaceModifier ->
+            Surface(
+                shape = shape,
+                color = MaterialTheme.colorScheme.surfaceBright,
+                modifier =
+                    surfaceModifier
+                        .clip(shape)
+                        .combinedClickable(
+                            onClickLabel = detailsLabel,
+                            onLongClickLabel = editLabel,
+                            onLongClick = {
+                                HapticUtil.performHeavyHaptic(view)
+                                onLongClick()
+                            },
+                            hapticFeedbackEnabled = false,
+                            onClick = {
+                                HapticUtil.performUIHaptic(view)
+                                onClick()
+                            },
+                        ),
             ) {
-                // Custom (nameless) types use the transaction's note as the title instead.
-                val usesNoteAsTitle = category?.isCustom == true
-                val title = if (usesNoteAsTitle) transaction.note else category?.name
-                if (category != null && !title.isNullOrBlank()) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = readablePastel(category.pastelColor),
-                        maxLines = 1,
+                Column(
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalAlignment = if (isDeposit) Alignment.Start else Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    // Custom (nameless) types use the transaction's note as the title instead.
+                    val usesNoteAsTitle = category?.isCustom == true
+                    val title = if (usesNoteAsTitle) transaction.note else category?.name
+                    if (category != null && !title.isNullOrBlank()) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = readablePastel(category.pastelColor),
+                            maxLines = 1,
+                        )
+                    }
+                    // Digits are shared with the sheet, so they travel into its amount when this opens.
+                    SharedAmount(
+                        keyPrefix = sharedKeyPrefix(transaction.id),
+                        sign = if (isDeposit) "+" else "−",
+                        digits = FormatUtil.formatAmount(transaction.amountCents),
+                        signColor = amountColor,
+                        digitsColor = amountColor,
+                        style = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded),
                     )
+                    if (transaction.note.isNotBlank() && !usesNoteAsTitle) {
+                        Text(
+                            text = transaction.note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = textAlign,
+                        )
+                    }
                 }
-                Text(
-                    text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(transaction.amountCents),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded),
-                    color = amountColor,
-                    maxLines = 1,
-                )
-                if (transaction.note.isNotBlank() && !usesNoteAsTitle) {
-                    Text(
-                        text = transaction.note,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        textAlign = textAlign,
-                    )
+            }
+        }
+
+        if (sheetTransition == null) {
+            bubbleSurface(Modifier.weight(1f, fill = false))
+        } else {
+            Box(modifier = Modifier.weight(1f, fill = false)) {
+                // While this bubble is open in the sheet it is hidden here, so its surface can morph
+                // into the sheet; an invisible copy keeps its place so the list doesn't shift.
+                val isInSheet =
+                    sheetTransition.currentState?.transactionId == transaction.id ||
+                        sheetTransition.targetState?.transactionId == transaction.id
+                if (isInSheet) {
+                    CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides null) {
+                        bubbleSurface(Modifier.alpha(0f))
+                    }
+                }
+                sheetTransition.AnimatedVisibility(
+                    visible = { it?.transactionId != transaction.id },
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
+                        bubbleSurface(Modifier.sheetSharedContainer(sheetSurfaceKey(transaction.id), shape))
+                    }
                 }
             }
         }
@@ -384,15 +454,12 @@ private fun TransactionTime(timestamp: Long) {
 }
 
 @Composable
-private fun DateChip(
-    timestamp: Long,
-    topPadding: Dp,
-) {
+private fun DateChip(timestamp: Long) {
     Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = topPadding, bottom = 4.dp),
+                .padding(bottom = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -420,6 +487,8 @@ private fun TransactionAvatar(category: Category?) {
 }
 
 private val AVATAR_SIZE = 36.dp
+private val BUBBLE_GAP = 6.dp
+private val BLOCK_GAP = 16.dp
 
 // How far the collapsed header may sit over the FAB: its text leaves about this much empty space below.
 private val HEADER_BOTTOM_OVERLAP = 40.dp

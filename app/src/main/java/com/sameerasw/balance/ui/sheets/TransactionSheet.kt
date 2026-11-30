@@ -2,136 +2,315 @@ package com.sameerasw.balance.ui.sheets
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
-import com.sameerasw.balance.ui.core.sheets.BalanceBottomSheet
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 enum class TransactionSheetMode {
     DETAILS,
     EDIT,
 }
 
-// One sheet for viewing, adding and editing. Switching between details and edit keeps the sheet open
-// and morphs the shared pieces (amount digits, date, time, note, balance) from one layout into the
-// other. Opened on details, saving or going back returns to details; opened on edit, saving closes it.
+// What the sheet shows; null while it's closed. returnsToDetails is set when editing started from the
+// details layout, so saving or back goes back there instead of closing.
+data class TransactionSheetTarget(
+    val transactionId: Long?,
+    val mode: TransactionSheetMode,
+    val returnsToDetails: Boolean = false,
+)
+
+// The transaction sheet, drawn in the main window rather than as a dialog so it can share elements
+// with Home: driven by the same transition as the bubbles, the tapped bubble (or the FAB, for a new
+// transaction) morphs into the sheet, its amount digits travel into place, and closing reverses it.
+// Switching between details and edit morphs the shared pieces inside the open sheet too.
 @Composable
-fun TransactionSheet(
-    // Latest saved version, or null for a new transaction.
-    transaction: Transaction?,
-    startMode: TransactionSheetMode,
+fun TransactionSheetHost(
+    transition: Transition<TransactionSheetTarget?>,
+    transactions: List<Transaction>,
     categories: List<Category>,
     balanceCents: Long,
-    balanceAfterCents: Long,
+    balanceAfter: (Transaction) -> Long,
+    onTargetChange: (TransactionSheetTarget?) -> Unit,
     onStartEditing: (Transaction) -> Unit,
     onStopEditing: () -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit,
     onSave: (original: Transaction?, type: TransactionType, amountCents: Long, note: String, categoryId: Long?, timestamp: Long?) -> Unit,
-    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var mode by remember { mutableStateOf(if (transaction == null) TransactionSheetMode.EDIT else startMode) }
-    val returnsToDetails = startMode == TransactionSheetMode.DETAILS && transaction != null
-
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val target = transition.targetState
 
-    val close: () -> Unit = {
+    val hideKeyboard = {
         focusManager.clearFocus()
         keyboardController?.hide()
-        scope
-            .launch { sheetState.hide() }
-            .invokeOnCompletion { if (!sheetState.isVisible) onDismissRequest() }
     }
-    val backToDetails = {
-        focusManager.clearFocus()
-        keyboardController?.hide()
-        mode = TransactionSheetMode.DETAILS
+    val close = {
+        hideKeyboard()
+        onStopEditing()
+        onTargetChange(null)
+    }
+    val backToDetails: (TransactionSheetTarget) -> Unit = { current ->
+        hideKeyboard()
+        onTargetChange(current.copy(mode = TransactionSheetMode.DETAILS))
     }
 
-    // Scrollable so the note row can never push the keypad and save button off a short screen.
-    BalanceBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        scrollState = rememberScrollState(),
-    ) {
-        // Declared inside the sheet so it takes priority over the sheet's own back-to-dismiss.
-        BackHandler(enabled = mode == TransactionSheetMode.EDIT && returnsToDetails) {
+    BackHandler(enabled = target != null) {
+        if (target != null && target.mode == TransactionSheetMode.EDIT && target.returnsToDetails) {
             onStopEditing()
-            backToDetails()
+            backToDetails(target)
+        } else {
+            close()
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val maxSheetHeight =
+            maxHeight - WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 16.dp
+
+        transition.AnimatedVisibility(visible = { it != null }, enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(BottomSheetDefaults.ScrimColor)
+                        .clickable(interactionSource = null, indication = null, onClick = close),
+            )
         }
 
-        SharedTransitionLayout {
-            AnimatedContent(
-                targetState = mode,
-                transitionSpec = {
-                    (fadeIn(tween(durationMillis = 220, delayMillis = 90)) togetherWith fadeOut(tween(durationMillis = 90)))
-                        .using(
-                            SizeTransform(clip = false) { _, _ ->
-                                spring(
-                                    dampingRatio = Spring.DampingRatioLowBouncy,
-                                    stiffness = Spring.StiffnessMediumLow,
-                                    visibilityThreshold = IntSize.VisibilityThreshold,
-                                )
-                            },
-                        )
-                },
-                label = "transaction_sheet_mode",
-            ) { targetMode ->
-                CompositionLocalProvider(
-                    LocalSheetSharedTransitionScope provides this@SharedTransitionLayout,
-                    LocalSheetAnimatedVisibilityScope provides this,
+        transition.AnimatedVisibility(
+            visible = { it != null },
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            // While closing the target is already null; keep drawing what was open.
+            val shown = transition.targetState ?: transition.currentState ?: return@AnimatedVisibility
+            CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
+                SheetSurface(
+                    surfaceKey = sheetSurfaceKey(shown.transactionId),
+                    maxHeight = maxSheetHeight,
+                    onDismiss = close,
                 ) {
-                    when {
-                        targetMode == TransactionSheetMode.DETAILS && transaction != null ->
-                            TransactionDetailsContent(
-                                transaction = transaction,
-                                category = transaction.categoryId?.let { id -> categories.firstOrNull { it.id == id } },
-                                balanceAfterCents = balanceAfterCents,
-                                onEdit = {
-                                    onStartEditing(transaction)
-                                    mode = TransactionSheetMode.EDIT
-                                },
-                            )
-
-                        else ->
-                            TransactionEditContent(
-                                transaction = transaction,
-                                categories = categories,
-                                balanceCents = balanceCents,
-                                onDraftChange = onDraftChange,
-                                onSave = { type, amountCents, note, categoryId, timestamp ->
-                                    onSave(transaction, type, amountCents, note, categoryId, timestamp)
-                                    if (returnsToDetails) backToDetails() else close()
-                                },
-                            )
+                    transition.AnimatedContent(
+                        transitionSpec = {
+                            (fadeIn(tween(durationMillis = 220, delayMillis = 90)) togetherWith fadeOut(tween(durationMillis = 90)))
+                                .using(
+                                    SizeTransform(clip = false) { _, _ ->
+                                        spring(
+                                            dampingRatio = Spring.DampingRatioLowBouncy,
+                                            stiffness = Spring.StiffnessMediumLow,
+                                            visibilityThreshold = IntSize.VisibilityThreshold,
+                                        )
+                                    },
+                                )
+                        },
+                        contentKey = { it?.let { state -> "${state.transactionId}_${state.mode}" } },
+                    ) { state ->
+                        if (state == null) return@AnimatedContent
+                        val transaction = state.transactionId?.let { id -> transactions.firstOrNull { it.id == id } }
+                        CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
+                            if (state.mode == TransactionSheetMode.DETAILS && transaction != null) {
+                                TransactionDetailsContent(
+                                    transaction = transaction,
+                                    category = transaction.categoryId?.let { id -> categories.firstOrNull { it.id == id } },
+                                    balanceAfterCents = balanceAfter(transaction),
+                                    onEdit = {
+                                        onStartEditing(transaction)
+                                        onTargetChange(state.copy(mode = TransactionSheetMode.EDIT, returnsToDetails = true))
+                                    },
+                                )
+                            } else {
+                                TransactionEditContent(
+                                    transaction = transaction,
+                                    categories = categories,
+                                    balanceCents = balanceCents,
+                                    onDraftChange = onDraftChange,
+                                    onSave = { type, amountCents, note, categoryId, timestamp ->
+                                        onSave(transaction, type, amountCents, note, categoryId, timestamp)
+                                        if (state.returnsToDetails) {
+                                            backToDetails(state)
+                                        } else {
+                                            hideKeyboard()
+                                            onTargetChange(null)
+                                        }
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
 }
+
+// Top-rounded sheet surface. Dragging down (on the handle, or on the content once it is scrolled to
+// the top) moves it with the finger; letting go far or fast enough closes it, otherwise it springs back.
+@Composable
+private fun SheetSurface(
+    surfaceKey: String,
+    maxHeight: Dp,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
+    val dismissThresholdPx = with(density) { DISMISS_DISTANCE.toPx() }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+
+    val settle: (Float) -> Unit = { velocity ->
+        if (dragOffset > dismissThresholdPx || velocity > DISMISS_VELOCITY) {
+            onDismiss()
+        } else {
+            scope.launch {
+                animate(dragOffset, 0f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)) { value, _ ->
+                    dragOffset = value
+                }
+            }
+        }
+    }
+
+    val nestedScroll =
+        remember {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    // Pulling back up while dragged: undo the drag before scrolling the content.
+                    if (available.y < 0 && dragOffset > 0f) {
+                        val consumed = maxOf(available.y, -dragOffset)
+                        dragOffset += consumed
+                        return Offset(0f, consumed)
+                    }
+                    return Offset.Zero
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    // Content already at the top: further downward drags move the sheet.
+                    if (available.y > 0 && source == NestedScrollSource.UserInput) {
+                        dragOffset += available.y
+                        return Offset(0f, available.y)
+                    }
+                    return Offset.Zero
+                }
+
+                override suspend fun onPreFling(available: Velocity): Velocity {
+                    if (dragOffset > 0f) {
+                        settle(available.y)
+                        return available
+                    }
+                    return Velocity.Zero
+                }
+            }
+        }
+
+    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Surface(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(0, dragOffset.roundToInt()) }
+                .sheetSharedContainer(surfaceKey, shape)
+                .heightIn(max = maxHeight),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .nestedScroll(nestedScroll)
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .imePadding(),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .draggable(
+                            state = rememberDraggableState { delta -> dragOffset = (dragOffset + delta).coerceAtLeast(0f) },
+                            orientation = Orientation.Vertical,
+                            onDragStopped = { velocity -> settle(velocity) },
+                        ).padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(width = 32.dp, height = 4.dp)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)),
+                )
+            }
+            content()
+        }
+    }
+}
+
+private val DISMISS_DISTANCE = 120.dp
+private const val DISMISS_VELOCITY = 1800f
