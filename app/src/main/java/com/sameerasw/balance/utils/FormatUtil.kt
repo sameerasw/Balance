@@ -4,6 +4,9 @@ import android.content.Context
 import android.text.format.DateFormat
 import java.math.BigDecimal
 import java.text.NumberFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -14,13 +17,33 @@ object FormatUtil {
             maximumFractionDigits = 2
         }.format(BigDecimal.valueOf(amountCents, 2))
 
-    // Uses the device's date order and 12/24-hour setting.
+    // Date reads like "20th Nov, Mon"; the time follows the device's 12/24-hour setting.
     fun formatDateTime(
         context: Context,
         timestamp: Long,
     ): String {
-        val date = Date(timestamp)
-        return DateFormat.getDateFormat(context).format(date) + " " + DateFormat.getTimeFormat(context).format(date)
+        val locale = Locale.getDefault()
+        val dateTime = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
+        val day = dateTime.dayOfMonth
+        val month = dateTime.format(DateTimeFormatter.ofPattern("MMM", locale))
+        val weekday = dateTime.format(DateTimeFormatter.ofPattern("EEE", locale))
+        val time = DateFormat.getTimeFormat(context).format(Date(timestamp))
+        return "${day}${ordinalSuffix(day, locale)} $month, $weekday · $time"
+    }
+
+    // English ordinals only; other languages get the plain day number.
+    private fun ordinalSuffix(
+        day: Int,
+        locale: Locale,
+    ): String {
+        if (locale.language != Locale.ENGLISH.language) return ""
+        if (day in 11..13) return "th"
+        return when (day % 10) {
+            1 -> "st"
+            2 -> "nd"
+            3 -> "rd"
+            else -> "th"
+        }
     }
 
     // Accepts digits with at most one '.' and two decimals; returns null for anything else or zero.
