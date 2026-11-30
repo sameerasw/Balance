@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -126,9 +127,11 @@ fun AddTransactionSheet(
         }
     }
 
+    // Scrollable so the note row can never push the keypad and save button off a short screen.
     BalanceBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
+        scrollState = rememberScrollState(),
     ) {
         Column(
             modifier =
@@ -318,21 +321,24 @@ internal val BOTTOM_ROW_HEIGHT = 56.dp
 
 // Watches for an upward drag without consuming it, so the sheet's own drag-to-dismiss and the
 // keypad keep working; the sheet is already fully expanded, so dragging up has no other effect.
+// Fires on release rather than mid-drag: resizing the sheet while its own drag is in progress can
+// leave it stuck between anchors and unresponsive.
 private fun Modifier.onDragUp(onDragUp: () -> Unit): Modifier =
     pointerInput(Unit) {
         val threshold = DRAG_UP_THRESHOLD.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             var totalDy = 0f
+            var passedThreshold = false
             while (true) {
                 val change =
                     awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
                 totalDy += change.positionChange().y
-                if (totalDy < -threshold) {
-                    onDragUp()
+                if (totalDy < -threshold) passedThreshold = true
+                if (!change.pressed) {
+                    if (passedThreshold) onDragUp()
                     break
                 }
-                if (!change.pressed) break
             }
         }
     }
