@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -1301,13 +1302,15 @@ fun TransactionBubble(
                     val usesNoteAsTitle = category?.isCustom == true
                     val title = if (usesNoteAsTitle) transaction.note else category?.name
                     val hasTitle = category != null && !title.isNullOrBlank()
-                    if (hasTitle || isScheduled) {
+                    val isSms = transaction.isFromSms
+                    if (hasTitle || isScheduled || isSms) {
                         // The repeat icon sits on the title's free side, away from the aligned edge.
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             if (isScheduled && !isDeposit) ScheduledIcon()
+                            if (isSms && !isDeposit) SmsIcon()
                             if (hasTitle) {
                                 Text(
                                     text = title.orEmpty(),
@@ -1316,6 +1319,7 @@ fun TransactionBubble(
                                     maxLines = 1,
                                 )
                             }
+                            if (isSms && isDeposit) SmsIcon()
                             if (isScheduled && isDeposit) ScheduledIcon()
                         }
                     }
@@ -1564,6 +1568,16 @@ private fun ScheduledIcon() {
     )
 }
 
+@Composable
+private fun SmsIcon() {
+    Icon(
+        painter = painterResource(id = R.drawable.rounded_sms_24),
+        contentDescription = stringResource(R.string.sms_logged),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+    )
+}
+
 // Sits beside the bubble on the side away from the avatar, bottom-aligned like a chat timestamp.
 @Composable
 private fun TransactionTime(timestamp: Long) {
@@ -1616,11 +1630,35 @@ private fun DateChip(
 
 // Like a group chat profile picture; rows without a type keep the space so bubbles stay aligned.
 @Composable
-private fun TransactionAvatar(category: Category?) {
+private fun TransactionAvatar(
+    category: Category?,
+    isSms: Boolean = false,
+) {
     if (category != null) {
         WithGroupChip(category) { CategoryIcon(category = category, size = AVATAR_SIZE) }
+    } else if (isSms) {
+        UnknownAvatar()
     } else {
         Spacer(modifier = Modifier.size(AVATAR_SIZE))
+    }
+}
+
+// SMS logs arrive without a type, so they get a "?" until one is picked.
+@Composable
+private fun UnknownAvatar() {
+    Box(
+        modifier =
+            Modifier
+                .size(AVATAR_SIZE)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "?",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -1633,7 +1671,7 @@ private fun BubbleAvatar(
     onClick: () -> Unit,
 ) {
     if (category == null || sheetTransition == null) {
-        TransactionAvatar(category)
+        TransactionAvatar(category, isSms = transaction.isFromSms)
         return
     }
     val view = LocalView.current

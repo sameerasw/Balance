@@ -32,6 +32,25 @@ class TransactionRepository(context: Context) {
             ).toEntity(),
         )
 
+    suspend fun addSmsTransaction(
+        type: TransactionType,
+        amountCents: Long,
+        note: String,
+        balanceCents: Long,
+        timestamp: Long,
+    ): Long =
+        dao.insert(
+            Transaction(
+                id = 0,
+                type = type,
+                amountCents = amountCents,
+                note = note,
+                timestamp = timestamp,
+                source = Transaction.SOURCE_SMS,
+                smsBalanceCents = balanceCents,
+            ).toEntity(),
+        )
+
     suspend fun updateTransaction(transaction: Transaction) = dao.update(transaction.toEntity())
 
     suspend fun deleteTransaction(id: Long) = dao.deleteById(id)

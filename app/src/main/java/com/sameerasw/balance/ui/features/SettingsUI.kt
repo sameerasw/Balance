@@ -1,6 +1,17 @@
 package com.sameerasw.balance.ui.features
 
 import android.Manifest
+import com.sameerasw.balance.utils.HapticUtil
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
@@ -34,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.sameerasw.balance.R
@@ -42,6 +54,8 @@ import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.reminders.DailyReminder
+import com.sameerasw.balance.sms.SmsBank
+import com.sameerasw.balance.sms.SmsMonitorService
 import com.sameerasw.balance.ui.components.MadebySameeraswCard
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.TimePickerCard
@@ -50,6 +64,8 @@ import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.core.sheets.HelpBottomSheet
+import com.sameerasw.balance.ui.core.sheets.PermissionItem
+import com.sameerasw.balance.ui.core.sheets.PermissionsBottomSheet
 import com.sameerasw.balance.ui.sheets.CategorySheet
 import com.sameerasw.balance.utils.AppLock
 import com.sameerasw.balance.utils.FormatUtil
@@ -85,6 +101,19 @@ fun SettingsScreen(
     var reminderMinutes by remember { mutableIntStateOf(settings.reminderMinutes()) }
     var showReminderTime by remember { mutableStateOf(false) }
     var isAppLockEnabled by remember { mutableStateOf(settings.isAppLockEnabled()) }
+    var isSmsMonitorEnabled by remember { mutableStateOf(settings.isSmsMonitorEnabled()) }
+    var enabledSmsBanks by remember { mutableStateOf(settings.enabledSmsBanks()) }
+    var hasNotificationAccess by remember { mutableStateOf(SmsMonitorService.isPermissionGranted(context)) }
+    var showSmsPermissionSheet by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        hasNotificationAccess = SmsMonitorService.isPermissionGranted(context)
+        if (hasNotificationAccess && showSmsPermissionSheet) {
+            showSmsPermissionSheet = false
+            settings.setSmsMonitorEnabled(true)
+            isSmsMonitorEnabled = true
+        }
+        onPauseOrDispose {}
+    }
     val setReminderEnabled: (Boolean) -> Unit = { enabled ->
         settings.setReminderEnabled(enabled)
         isReminderEnabled = enabled
@@ -236,6 +265,33 @@ fun SettingsScreen(
                 )
             }
 
+            SectionLabel(stringResource(R.string.sms_monitor_title))
+
+            RoundedCardContainer {
+                IconToggleItem(
+                    iconRes = R.drawable.rounded_sms_24,
+                    title = stringResource(R.string.sms_monitor_title),
+                    isChecked = isSmsMonitorEnabled && hasNotificationAccess,
+                    onCheckedChange = { enabled ->
+                        if (enabled && !hasNotificationAccess) {
+                            showSmsPermissionSheet = true
+                        } else {
+                            settings.setSmsMonitorEnabled(enabled)
+                            isSmsMonitorEnabled = enabled
+                        }
+                    },
+                )
+                if (isSmsMonitorEnabled && hasNotificationAccess) {
+                    SmsBankListCard(
+                        enabledBanks = enabledSmsBanks,
+                        onToggle = { bank, enabled ->
+                            settings.setSmsBankEnabled(bank.id, enabled)
+                            enabledSmsBanks = settings.enabledSmsBanks()
+                        },
+                    )
+                }
+            }
+
             SectionLabel(stringResource(R.string.settings_section_appearance))
 
             RoundedCardContainer {
@@ -319,6 +375,14 @@ fun SettingsScreen(
         HelpBottomSheet(onDismissRequest = { showHelpSheet = false })
     }
 
+    if (showSmsPermissionSheet) {
+        PermissionsBottomSheet(
+            onDismissRequest = { showSmsPermissionSheet = false },
+            featureTitle = stringResource(R.string.sms_monitor_title),
+            permissions = listOf(smsPermissionItem(context, hasNotificationAccess)),
+        )
+    }
+
     if (showReminderTime) {
         Dialog(onDismissRequest = { showReminderTime = false }) {
             TimePickerCard(
@@ -382,3 +446,66 @@ private data class CategorySheetTarget(
 )
 
 private val BACKUP_BUTTON_HEIGHT = 56.dp
+
+@Composable
+private fun smsPermissionItem(
+    context: Context,
+    isGranted: Boolean,
+) = PermissionItem(
+    iconRes = R.drawable.rounded_notifications_24,
+    title = stringResource(R.string.perm_notification_access_title),
+    description = stringResource(R.string.perm_notification_access_desc),
+    dependentFeatures = listOf(stringResource(R.string.sms_monitor_title)),
+    actionLabel = stringResource(if (isGranted) R.string.perm_action_granted else R.string.perm_action_grant),
+    isGranted = isGranted,
+    action = { context.startActivity(SmsMonitorService.settingsIntent(context)) },
+)
+
+@Composable
+private fun SmsBankListCard(
+    enabledBanks: Set<String>,
+    onToggle: (SmsBank, Boolean) -> Unit,
+) {
+    val view = LocalView.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraSmall,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+    ) {
+        Column(modifier = Modifier.padding(vertical = 12.dp)) {
+            Text(
+                text = stringResource(R.string.sms_monitor_banks),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            SmsBank.entries.forEach { bank ->
+                val checked = bank.id in enabledBanks
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                HapticUtil.performVirtualKeyHaptic(view)
+                                onToggle(bank, !checked)
+                            }.padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.rounded_account_balance_24),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(bank.labelRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Checkbox(checked = checked, onCheckedChange = null)
+                }
+            }
+        }
+    }
+}

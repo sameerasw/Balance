@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 // Bumping the version needs a Migration in Migrations.kt added to the builder below; schemas are exported to app/schemas.
 @Database(
     entities = [TransactionEntity::class, CategoryEntity::class, RecurringTransactionEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 abstract class BalanceDatabase : RoomDatabase() {
@@ -30,7 +30,7 @@ abstract class BalanceDatabase : RoomDatabase() {
             instance ?: synchronized(this) {
                 instance ?: Room
                     .databaseBuilder(context.applicationContext, BalanceDatabase::class.java, DATABASE_NAME)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .build()
                     .also { instance = it }
             }

@@ -57,7 +57,23 @@ class SettingsRepository(context: Context) {
         prefs.edit { putBoolean(KEY_DEVELOPER_MODE_ENABLED, enabled) }
     }
 
+    fun isSmsMonitorEnabled(): Boolean = prefs.getBoolean(KEY_SMS_MONITOR_ENABLED, false)
+
+    fun setSmsMonitorEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SMS_MONITOR_ENABLED, enabled) }
+    }
+
+    fun enabledSmsBanks(): Set<String> = prefs.getStringSet(KEY_SMS_BANKS, null) ?: DEFAULT_SMS_BANKS
+
+    fun setSmsBankEnabled(bankId: String, enabled: Boolean) {
+        val banks = enabledSmsBanks().toMutableSet().apply { if (enabled) add(bankId) else remove(bankId) }
+        prefs.edit { putStringSet(KEY_SMS_BANKS, banks) }
+    }
+
     companion object {
+        private val DEFAULT_SMS_BANKS = setOf("boc")
+        const val KEY_SMS_MONITOR_ENABLED = "sms_monitor_enabled"
+        const val KEY_SMS_BANKS = "sms_banks"
         private const val PREFS_NAME = "balance_preferences"
         const val KEY_PITCH_BLACK_THEME = "pitch_black_theme"
         const val KEY_BLUR_ENABLED = "blur_enabled"

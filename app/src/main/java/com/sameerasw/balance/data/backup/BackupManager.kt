@@ -131,6 +131,8 @@ object BackupManager {
             .put("note", note)
             .put("timestamp", timestamp)
             .put("categoryId", categoryId ?: JSONObject.NULL)
+            .put("source", source ?: JSONObject.NULL)
+            .put("smsBalanceCents", smsBalanceCents ?: JSONObject.NULL)
 
     private fun transactionFrom(json: JSONObject): TransactionEntity =
         TransactionEntity(
@@ -140,6 +142,8 @@ object BackupManager {
             note = json.optString("note"),
             timestamp = json.getLong("timestamp"),
             categoryId = json.optLongOrNull("categoryId"),
+            source = json.optStringOrNull("source"),
+            smsBalanceCents = json.optLongOrNull("smsBalanceCents"),
         )
 
     private fun RecurringTransactionEntity.toJson(): JSONObject =

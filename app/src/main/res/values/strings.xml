@@ -182,4 +182,10 @@
     <string name="app_lock_unlock">Unlock</string>
     <string name="action_skip">Skip this one</string>
     <string name="action_duplicate">Duplicate to date</string>
+    <string name="sms_monitor_title">SMS Monitor</string>
+    <string name="sms_monitor_banks">Supported banks</string>
+    <string name="sms_bank_boc">BoC</string>
+    <string name="sms_logged">Logged from SMS</string>
+    <string name="perm_notification_access_title">Notification access</string>
+    <string name="perm_notification_access_desc">Reads incoming bank SMS notifications to log transactions. Nothing leaves your device.</string>
 </resources>

@@ -28,6 +28,8 @@ data class TransactionEntity(
     @ColumnInfo(name = "note") val note: String,
     @ColumnInfo(name = "timestamp") val timestamp: Long,
     @ColumnInfo(name = "category_id") val categoryId: Long? = null,
+    @ColumnInfo(name = "source") val source: String? = null,
+    @ColumnInfo(name = "sms_balance_cents") val smsBalanceCents: Long? = null,
 )
 
 fun TransactionEntity.toDomain(): Transaction =
@@ -38,6 +40,8 @@ fun TransactionEntity.toDomain(): Transaction =
         note = note,
         timestamp = timestamp,
         categoryId = categoryId,
+        source = source,
+        smsBalanceCents = smsBalanceCents,
     )
 
 fun Transaction.toEntity(): TransactionEntity =
@@ -48,4 +52,6 @@ fun Transaction.toEntity(): TransactionEntity =
         note = note,
         timestamp = timestamp,
         categoryId = categoryId,
+        source = source,
+        smsBalanceCents = smsBalanceCents,
     )

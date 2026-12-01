@@ -89,3 +89,12 @@ val MIGRATION_6_7 =
             db.execSQL("ALTER TABLE `categories` ADD COLUMN `group_name` TEXT")
         }
     }
+
+// v8: transactions logged from bank SMS, plus the balance the bank reported, used to drop repeated messages.
+val MIGRATION_7_8 =
+    object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `source` TEXT")
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `sms_balance_cents` INTEGER")
+        }
+    }

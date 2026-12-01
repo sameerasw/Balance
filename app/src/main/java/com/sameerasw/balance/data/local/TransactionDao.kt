@@ -23,6 +23,12 @@ interface TransactionDao {
     @Query("SELECT MAX(timestamp) FROM transactions")
     suspend fun latestTimestamp(): Long?
 
+    @Query(
+        "SELECT COUNT(*) FROM transactions WHERE source = :source AND type = :type " +
+            "AND amount_cents = :amountCents AND sms_balance_cents = :balanceCents",
+    )
+    suspend fun countSmsMatches(source: String, type: String, amountCents: Long, balanceCents: Long): Int
+
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
