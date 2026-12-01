@@ -7,8 +7,11 @@ import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +42,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +60,8 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -87,6 +93,7 @@ import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
 import com.sameerasw.balance.ui.sheets.SharedAmount
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
 import com.sameerasw.balance.ui.sheets.labelRes
+import com.sameerasw.balance.ui.sheets.ruleKeyPrefix
 import com.sameerasw.balance.ui.sheets.sharedKeyPrefix
 import com.sameerasw.balance.ui.sheets.sheetRuleSurfaceKey
 import com.sameerasw.balance.ui.sheets.sheetSharedContainer
@@ -107,6 +114,7 @@ import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -671,14 +679,16 @@ fun TransactionBubble(
         if (isDeposit) TransactionAvatar(category)
         if (!isDeposit && showTime) TransactionTime(transaction.timestamp)
 
-        // Only the bubble morphing into or out of the sheet needs per-digit shared text; every other
-        // bubble draws its amount as one plain Text, which is far cheaper while scrolling.
         val isInSheet =
             sheetTransition != null &&
                 (
                     sheetTransition.currentState?.transactionId == transaction.id ||
                         sheetTransition.targetState?.transactionId == transaction.id
                 )
+        // Only the bubble morphing into or out of the sheet needs per-digit shared text; every other
+        // bubble draws its amount as one plain Text, which is far cheaper while scrolling.
+        val touch = rememberTouchDown()
+        val usesSharedAmount = isInSheet || touch.isDown
         val amountStyle = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded)
         val bubbleSurface: @Composable (Modifier) -> Unit = { surfaceModifier ->
             Surface(
@@ -687,6 +697,7 @@ fun TransactionBubble(
                 modifier =
                     surfaceModifier
                         .clip(shape)
+                        .then(touch.modifier)
                         .combinedClickable(
                             onClickLabel = detailsLabel,
                             onLongClickLabel = editLabel,
@@ -728,7 +739,7 @@ fun TransactionBubble(
                             if (isScheduled && isDeposit) ScheduledIcon()
                         }
                     }
-                    if (isInSheet) {
+                    if (usesSharedAmount) {
                         // Digits are shared with the sheet, so they travel into its amount.
                         SharedAmount(
                             keyPrefix = sharedKeyPrefix(transaction.id),
@@ -806,9 +817,12 @@ fun SuggestedBubble(
         }
     val outlineColor = MaterialTheme.colorScheme.outline
     val mutedAmount = amountColor(isDeposit).copy(alpha = 0.7f)
+    val sheetColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val touch = rememberTouchDown()
     val isInSheet =
         sheetTransition != null &&
             (sheetTransition.currentState?.ruleId == rule.id || sheetTransition.targetState?.ruleId == rule.id)
+    val usesSharedAmount = isInSheet || touch.isDown
     val title =
         when {
             category != null && !category.isCustom -> category.name
@@ -821,7 +835,11 @@ fun SuggestedBubble(
             modifier =
                 surfaceModifier
                     .clip(shape)
+                    // The sheet it morphs into is solid; an empty bubble would leave the morph see-through,
+                    // so it takes the sheet's colour while opening or closing.
+                    .background(if (isInSheet) sheetColor else Color.Transparent)
                     .dashedOutline(shape, outlineColor)
+                    .then(touch.modifier)
                     .clickable {
                         HapticUtil.performUIHaptic(view)
                         onClick()
@@ -837,12 +855,25 @@ fun SuggestedBubble(
                     maxLines = 1,
                 )
             }
-            Text(
-                text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(rule.amountCents),
-                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded),
-                color = mutedAmount,
-                maxLines = 1,
-            )
+            val amountStyle = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded)
+            if (usesSharedAmount) {
+                // Digits travel into the suggestion's details, like a saved bubble's do.
+                SharedAmount(
+                    keyPrefix = ruleKeyPrefix(rule.id),
+                    sign = if (isDeposit) "+" else "−",
+                    digits = FormatUtil.formatAmount(rule.amountCents),
+                    signColor = mutedAmount,
+                    digitsColor = mutedAmount,
+                    style = amountStyle,
+                )
+            } else {
+                Text(
+                    text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(rule.amountCents),
+                    style = amountStyle,
+                    color = mutedAmount,
+                    maxLines = 1,
+                )
+            }
             Text(
                 text = stringResource(R.string.repeat_suggestion, stringResource(rule.frequency.labelRes())),
                 style = MaterialTheme.typography.labelSmall,
@@ -909,6 +940,38 @@ private fun Modifier.dashedOutline(
             drawOutline(outline = outline, color = color, style = stroke)
         }
     }
+
+// Shared digits have to be laid out in the bubble at least one frame before the sheet opens, or they
+// have no starting position and jump straight into the sheet. Clickable's pressed state is delayed
+// inside a scrolling list (a quick tap reports press and click together), so this watches the raw
+// finger-down instead and stays set briefly afterwards; once the sheet is open, isInSheet takes over.
+private class TouchDown(
+    val isDown: Boolean,
+    val modifier: Modifier,
+)
+
+@Composable
+private fun rememberTouchDown(): TouchDown {
+    var isDown by remember { mutableStateOf(false) }
+    LaunchedEffect(isDown) {
+        if (isDown) {
+            delay(TOUCH_HOLD_MS)
+            isDown = false
+        }
+    }
+    val modifier =
+        remember {
+            Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    isDown = true
+                }
+            }
+        }
+    return TouchDown(isDown, modifier)
+}
+
+private const val TOUCH_HOLD_MS = 1500L
 
 private data class OccurrenceKey(
     val timestamp: Long,

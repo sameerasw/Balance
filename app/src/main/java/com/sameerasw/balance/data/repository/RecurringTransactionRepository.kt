@@ -19,7 +19,16 @@ class RecurringTransactionRepository(context: Context) {
 
     suspend fun addRule(rule: RecurringTransaction): Long = dao.insert(rule.copy(id = 0).toEntity())
 
-    suspend fun deleteRule(id: Long) = dao.deleteById(id)
+    suspend fun stopRule(id: Long) = dao.stop(id)
+
+    // Ends the old schedule and continues with the edited one from its next occurrence.
+    suspend fun renewRule(
+        old: RecurringTransaction,
+        renewed: RecurringTransaction,
+    ) = database.withTransaction {
+        dao.stop(old.id)
+        dao.insert(renewed.copy(id = 0, isStopped = false).toEntity())
+    }
 
     // Records the rule's next occurrence as a real transaction at its scheduled time and moves the rule
     // on to the one after. The transaction and the counter are written together.

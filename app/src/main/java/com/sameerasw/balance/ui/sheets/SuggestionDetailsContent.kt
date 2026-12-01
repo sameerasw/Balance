@@ -2,20 +2,20 @@ package com.sameerasw.balance.ui.sheets
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,6 +49,7 @@ fun SuggestionDetailsContent(
     category: Category?,
     onConfirm: () -> Unit,
     onStop: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -102,39 +103,68 @@ fun SuggestionDetailsContent(
         )
 
         RoundedCardContainer {
-            SuggestionRow(R.drawable.rounded_calendar_today_24, dueDate)
-            SuggestionRow(R.drawable.rounded_schedule_24, FormatUtil.formatTime(context, rule.nextDueAt))
+            SuggestionRow(R.drawable.rounded_calendar_today_24, dueDate, Modifier.sheetSharedBounds(SHARED_DATE))
+            SuggestionRow(
+                R.drawable.rounded_schedule_24,
+                FormatUtil.formatTime(context, rule.nextDueAt),
+                Modifier.sheetSharedBounds(SHARED_TIME),
+            )
             if (rule.note.isNotBlank() && category?.isCustom != true) {
-                SuggestionRow(R.drawable.rounded_description_24, rule.note)
+                SuggestionRow(R.drawable.rounded_description_24, rule.note, Modifier.sheetSharedBounds(SHARED_NOTE))
             }
         }
 
+        // Stop and edit on the left, confirm taking the rest, joined like a split button.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(SplitButtonDefaults.Spacing),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalButton(
+            SplitButtonDefaults.LeadingButton(
                 onClick = {
-                    HapticUtil.performVirtualKeyHaptic(view)
+                    HapticUtil.performHeavyHaptic(view)
                     onStop()
                 },
-                shape = MaterialTheme.shapes.extraLarge,
+                shapes = SplitButtonDefaults.leadingButtonShapesFor(BOTTOM_ROW_HEIGHT),
                 colors =
-                    ButtonDefaults.filledTonalButtonColors(
+                    ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer,
                         contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     ),
-                modifier = Modifier.height(BOTTOM_ROW_HEIGHT),
+                modifier = Modifier.size(width = 80.dp, height = BOTTOM_ROW_HEIGHT),
             ) {
-                Text(stringResource(R.string.action_stop))
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_stop_24),
+                    contentDescription = stringResource(R.string.repeat_stop),
+                    modifier = Modifier.size(20.dp),
+                )
             }
             Button(
                 onClick = {
                     HapticUtil.performVirtualKeyHaptic(view)
+                    onEdit()
+                },
+                shape = RoundedCornerShape(INNER_CORNER),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(width = 56.dp, height = BOTTOM_ROW_HEIGHT),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_edit_24),
+                    contentDescription = stringResource(R.string.action_edit),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            SplitButtonDefaults.TrailingButton(
+                onClick = {
+                    HapticUtil.performVirtualKeyHaptic(view)
                     onConfirm()
                 },
-                shape = MaterialTheme.shapes.extraLarge,
+                shapes = SplitButtonDefaults.trailingButtonShapesFor(BOTTOM_ROW_HEIGHT),
                 modifier =
                     Modifier
                         .weight(1f)
@@ -142,11 +172,9 @@ fun SuggestionDetailsContent(
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.rounded_check_24),
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    contentDescription = stringResource(R.string.action_confirm),
+                    modifier = Modifier.size(24.dp),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.action_confirm))
             }
         }
     }
@@ -156,6 +184,7 @@ fun SuggestionDetailsContent(
 private fun SuggestionRow(
     iconRes: Int,
     value: String,
+    modifier: Modifier = Modifier,
 ) {
     ListItem(
         leadingContent = {
@@ -174,6 +203,9 @@ private fun SuggestionRow(
             )
         },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
     )
 }
+
+// Inner corners of the middle button, matching the split button halves beside it.
+private val INNER_CORNER = 4.dp

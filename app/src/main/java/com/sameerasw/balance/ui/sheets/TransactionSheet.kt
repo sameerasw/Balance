@@ -109,6 +109,15 @@ fun TransactionSheetHost(
     onStopEditing: () -> Unit,
     onConfirmRule: (RecurringTransaction) -> Unit,
     onStopRule: (Long) -> Unit,
+    onRenewRule: (
+        rule: RecurringTransaction,
+        type: TransactionType,
+        amountCents: Long,
+        note: String,
+        categoryId: Long?,
+        timestamp: Long?,
+        repeat: RepeatFrequency?,
+    ) -> Unit,
     onDelete: (Transaction) -> Unit,
     isSubscriptionsView: Boolean,
     onSubscriptionsViewChange: (Boolean) -> Unit,
@@ -222,7 +231,27 @@ fun TransactionSheetHost(
                                 )
                             } else if (state.ruleId != null) {
                                 // Gone once stopped; the sheet is closing by then.
-                                if (rule != null) {
+                                if (rule != null && state.mode == TransactionSheetMode.EDIT) {
+                                    // Edited like a transaction placed at its next occurrence.
+                                    TransactionEditContent(
+                                        transaction =
+                                            Transaction(
+                                                id = 0,
+                                                type = rule.type,
+                                                amountCents = rule.amountCents,
+                                                note = rule.note,
+                                                timestamp = rule.nextDueAt,
+                                                categoryId = rule.categoryId,
+                                            ),
+                                        categories = categories,
+                                        keyPrefix = ruleKeyPrefix(rule.id),
+                                        initialRepeat = rule.frequency,
+                                        onSave = { type, amountCents, note, categoryId, timestamp, repeat ->
+                                            onRenewRule(rule, type, amountCents, note, categoryId, timestamp, repeat)
+                                            onTargetChange(null)
+                                        },
+                                    )
+                                } else if (rule != null) {
                                     SuggestionDetailsContent(
                                         rule = rule,
                                         category = rule.categoryId?.let { id -> categories.firstOrNull { it.id == id } },
@@ -233,6 +262,9 @@ fun TransactionSheetHost(
                                         onStop = {
                                             onStopRule(rule.id)
                                             onTargetChange(null)
+                                        },
+                                        onEdit = {
+                                            onTargetChange(state.copy(mode = TransactionSheetMode.EDIT, returnsToDetails = true))
                                         },
                                     )
                                 }

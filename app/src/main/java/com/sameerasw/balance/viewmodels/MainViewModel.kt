@@ -54,7 +54,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val suggestedOccurrences =
         derivedStateOf {
             val horizon = nowMillis.value + SUGGESTION_WINDOW_MS
-            recurringRules.value.filter { it.nextDueAt <= horizon }
+            recurringRules.value.filter { !it.isStopped && it.nextDueAt <= horizon }
         }
 
     // False until the first load from Room, so screens can wait instead of laying out an empty list first.
@@ -227,8 +227,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Stops a rule; transactions it already added stay.
-    fun deleteRecurringRule(id: Long) {
-        viewModelScope.launch { recurringRepository.deleteRule(id) }
+    fun stopRecurringRule(id: Long) {
+        viewModelScope.launch { recurringRepository.stopRule(id) }
+    }
+
+    // An edited suggestion renews its schedule: the edited values and time become the next occurrence,
+    // and later ones follow from there. Choosing no repeat just stops it.
+    fun renewRecurring(
+        rule: RecurringTransaction,
+        type: TransactionType,
+        amountCents: Long,
+        note: String,
+        categoryId: Long?,
+        timestamp: Long?,
+        repeat: RepeatFrequency?,
+    ) {
+        viewModelScope.launch {
+            if (repeat == null) {
+                recurringRepository.stopRule(rule.id)
+            } else {
+                recurringRepository.renewRule(
+                    old = rule,
+                    renewed =
+                        rule.copy(
+                            type = type,
+                            amountCents = amountCents,
+                            note = note,
+                            categoryId = categoryId,
+                            frequency = repeat,
+                            startAt = timestamp ?: rule.nextDueAt,
+                            occurrencesCreated = 0,
+                        ),
+                )
+            }
+        }
     }
 
     // Keeps the original timestamp unless a new date and time was picked.

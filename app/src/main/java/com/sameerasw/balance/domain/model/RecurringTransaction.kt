@@ -23,6 +23,8 @@ data class RecurringTransaction(
     val startAt: Long,
     // How many occurrences have already been added as transactions.
     val occurrencesCreated: Int,
+    // A stopped rule suggests nothing more but is kept, so its past transactions still show as repeating.
+    val isStopped: Boolean = false,
 ) {
     fun occurrenceAt(index: Int): Long {
         val start: ZonedDateTime = Instant.ofEpochMilli(startAt).atZone(ZoneId.systemDefault())

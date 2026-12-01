@@ -22,6 +22,9 @@ interface RecurringTransactionDao {
         count: Int,
     )
 
+    @Query("UPDATE recurring_transactions SET is_stopped = 1 WHERE id = :id")
+    suspend fun stop(id: Long)
+
     @Query("DELETE FROM recurring_transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

@@ -99,6 +99,9 @@ fun TransactionEditContent(
     categories: List<Category> = emptyList(),
     // Live balance including this draft; the header showing it is hidden behind the sheet.
     balanceCents: Long? = null,
+    // Namespace for the shared amount digits; a schedule being edited uses its rule's.
+    keyPrefix: String = sharedKeyPrefix(transaction?.id),
+    initialRepeat: RepeatFrequency? = null,
 ) {
     val view = LocalView.current
     val context = LocalContext.current
@@ -110,7 +113,7 @@ fun TransactionEditContent(
     var timestamp by remember { mutableStateOf(transaction?.timestamp) }
     // Which pill's picker is open; the pill morphs into it and back.
     var openPicker by remember { mutableStateOf<EditPicker?>(null) }
-    var repeat by remember { mutableStateOf<RepeatFrequency?>(null) }
+    var repeat by remember { mutableStateOf(initialRepeat) }
     var showRepeatMenu by remember { mutableStateOf(false) }
     val pickerTransition = updateTransition(openPicker, label = "edit_picker")
     val typeCategories = categories.filter { it.type == type }
@@ -193,7 +196,7 @@ fun TransactionEditContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SharedAmount(
-                    keyPrefix = sharedKeyPrefix(transaction?.id),
+                    keyPrefix = keyPrefix,
                     sign = if (type == TransactionType.DEPOSIT) "+" else "−",
                     digits = FormatUtil.formatInputForDisplay(amountText),
                     signColor = accent,

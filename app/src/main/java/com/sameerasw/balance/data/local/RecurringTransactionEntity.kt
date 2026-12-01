@@ -31,6 +31,7 @@ data class RecurringTransactionEntity(
     @ColumnInfo(name = "frequency") val frequency: String,
     @ColumnInfo(name = "start_at") val startAt: Long,
     @ColumnInfo(name = "occurrences_created") val occurrencesCreated: Int,
+    @ColumnInfo(name = "is_stopped", defaultValue = "0") val isStopped: Boolean = false,
 )
 
 fun RecurringTransactionEntity.toDomain(): RecurringTransaction =
@@ -43,6 +44,7 @@ fun RecurringTransactionEntity.toDomain(): RecurringTransaction =
         frequency = RepeatFrequency.valueOf(frequency),
         startAt = startAt,
         occurrencesCreated = occurrencesCreated,
+        isStopped = isStopped,
     )
 
 fun RecurringTransaction.toEntity(): RecurringTransactionEntity =
@@ -55,4 +57,5 @@ fun RecurringTransaction.toEntity(): RecurringTransactionEntity =
         frequency = frequency.name,
         startAt = startAt,
         occurrencesCreated = occurrencesCreated,
+        isStopped = isStopped,
     )
