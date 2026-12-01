@@ -1131,24 +1131,23 @@ private fun WithGroupChip(
                     .align(Alignment.BottomEnd)
                     .offset(x = 4.dp, y = 4.dp)
                     .size(GROUP_CHIP_SIZE)
-                    .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
-                    .padding(1.5.dp)
-                    .background(group.richColor, CircleShape),
+                    // The type's own colour as the background, with the icon in its strong shade.
+                    .background(category.pastelColor, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(id = group.iconRes),
                 contentDescription = stringResource(group.labelRes),
-                tint = Color.White,
-                modifier = Modifier.size(GROUP_CHIP_SIZE - 6.dp),
+                tint = category.richColor,
+                modifier = Modifier.size(GROUP_CHIP_SIZE - 8.dp),
             )
         }
     }
 }
 
-private val GROUP_CHIP_SIZE = 18.dp
+private val GROUP_CHIP_SIZE = 22.dp
 
-private val AVATAR_SIZE = 36.dp
+private val AVATAR_SIZE = 44.dp
 private val BUBBLE_GAP = 6.dp
 private val BLOCK_GAP = 16.dp
 

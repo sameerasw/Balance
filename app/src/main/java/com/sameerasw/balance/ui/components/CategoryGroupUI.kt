@@ -2,10 +2,8 @@ package com.sameerasw.balance.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.ui.graphics.Color
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.CategoryGroup
-import com.sameerasw.balance.utils.ColorUtil
 
 @get:DrawableRes
 val CategoryGroup.iconRes: Int
@@ -58,10 +56,3 @@ val CategoryGroup.labelRes: Int
             CategoryGroup.INCOME -> R.string.group_income
             CategoryGroup.SAVINGS -> R.string.group_savings
         }
-
-// A pastel picked from the group's name, so each group has its own colour that stays the same.
-val CategoryGroup.pastelColor: Color
-    get() = ColorUtil.getPastelColorFor("group_${name.lowercase()}")
-
-val CategoryGroup.richColor: Color
-    get() = ColorUtil.toRichColor(pastelColor)

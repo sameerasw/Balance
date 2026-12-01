@@ -142,11 +142,13 @@ fun CategoryCarousel(
                     val group = tile.group
                     val groupLabel = stringResource(group.labelRes)
                     val holdsPick = tile.members.any { it.id == selectedCategoryId }
-                    // Same look as a type tile: the group's pastel with its icon, rich when it holds the pick.
+                    // The group's icon on a tonal tile, filled with primary when it holds the pick.
                     Box(
                         modifier =
                             tileModifier
-                                .background(if (holdsPick) group.richColor else group.pastelColor)
+                                .background(
+                                    if (holdsPick) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                                )
                                 .clickable {
                                     HapticUtil.performUIHaptic(view)
                                     openGroup = group
@@ -159,7 +161,8 @@ fun CategoryCarousel(
                         Icon(
                             painter = painterResource(id = group.iconRes),
                             contentDescription = null,
-                            tint = if (holdsPick) group.pastelColor else group.richColor,
+                            tint =
+                                if (holdsPick) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.size(28.dp),
                         )
                     }

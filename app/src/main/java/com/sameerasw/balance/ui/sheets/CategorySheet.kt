@@ -67,7 +67,6 @@ import com.sameerasw.balance.ui.components.iconRes
 import com.sameerasw.balance.ui.components.imageModel
 import com.sameerasw.balance.ui.components.labelRes
 import com.sameerasw.balance.ui.components.pastelColor
-import com.sameerasw.balance.ui.components.richColor
 import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenu
 import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenuItem
 import com.sameerasw.balance.ui.core.pickers.ColorSwatchPicker
@@ -319,7 +318,6 @@ fun CategorySheet(
                             Icon(
                                 painter = painterResource(id = option.iconRes),
                                 contentDescription = null,
-                                tint = option.richColor,
                                 modifier = Modifier.size(FilterChipDefaults.IconSize),
                             )
                         },

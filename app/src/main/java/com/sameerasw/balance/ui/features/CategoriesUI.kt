@@ -32,8 +32,6 @@ import com.sameerasw.balance.domain.model.CategoryGroup
 import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.iconRes
 import com.sameerasw.balance.ui.components.labelRes
-import com.sameerasw.balance.ui.components.pastelColor
-import com.sameerasw.balance.ui.components.richColor
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.utils.HapticUtil
 import sh.calvin.reorderable.ReorderableColumn
@@ -149,13 +147,13 @@ private fun GroupBadge(group: CategoryGroup) {
         modifier =
             Modifier
                 .size(28.dp)
-                .background(group.richColor, CircleShape),
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(id = group.iconRes),
             contentDescription = stringResource(group.labelRes),
-            tint = Color.White,
+            tint = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.size(16.dp),
         )
     }
