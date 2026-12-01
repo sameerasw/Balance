@@ -18,6 +18,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -50,6 +52,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -73,6 +76,11 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -82,12 +90,18 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.domain.model.CategoryGroup
 import com.sameerasw.balance.domain.model.MonthSummary
 import com.sameerasw.balance.domain.model.RecurringTransaction
 import com.sameerasw.balance.domain.model.RepeatFrequency
@@ -207,10 +221,17 @@ fun HomeScreen(
     val headerState = rememberPullTitleHeaderState(fromBottom = true)
     val categoriesById = categories.associateBy { it.id }
     val scheduledOccurrences = remember(recurringRules) { scheduledOccurrenceKeys(recurringRules) }
+    // Picked suggestions become chips at the start of the search box; stacked chips add their results
+    // together. Each remembers the text typed before it was picked, so erasing it brings that back.
+    var searchTokens by remember { mutableStateOf(emptyList<Pair<SearchSuggestion, String>>()) }
+    LaunchedEffect(searchQuery == null) {
+        if (searchQuery == null) searchTokens = emptyList()
+    }
+    val pickedTokens = searchTokens.map { it.first }
     val entries =
-        remember(transactions, monthSummaries, suggestions, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, categories) {
+        remember(transactions, monthSummaries, suggestions, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, searchTokens, categories) {
             if (searchQuery != null) {
-                buildSearchEntries(transactions, categories, searchQuery)
+                buildSearchEntries(transactions, categories, searchQuery, pickedTokens)
             } else if (isSubscriptionsView) {
                 buildSubscriptionEntries(transactions, recurringRules, suggestions, subscriptionFrequency)
             } else {
@@ -375,7 +396,27 @@ fun HomeScreen(
                     .align(Alignment.BottomCenter)
                     .padding(start = 16.dp, end = 16.dp, bottom = searchBarBottom),
         ) {
-            SearchField(query = searchQuery.orEmpty(), onQueryChange = onSearchQueryChange)
+            SearchField(
+                query = searchQuery.orEmpty(),
+                onQueryChange = onSearchQueryChange,
+                tokens = pickedTokens,
+                suggestion = searchSuggestion(searchQuery.orEmpty(), categories, transactions, pickedTokens),
+                onSuggestionPick = { picked ->
+                    searchTokens = searchTokens + (picked to searchQuery.orEmpty())
+                    onSearchQueryChange("")
+                },
+                onTokenErase = {
+                    val last = searchTokens.lastOrNull()
+                    if (last != null) {
+                        searchTokens = searchTokens.dropLast(1)
+                        onSearchQueryChange(last.second)
+                    }
+                },
+                onClear = {
+                    searchTokens = emptyList()
+                    onSearchQueryChange("")
+                },
+            )
         }
 
         MorphOverlay(
@@ -530,6 +571,7 @@ private enum class HeaderMode { BALANCE, SUBSCRIPTIONS, SEARCH }
 
 private val SEARCH_BAR_GAP = 8.dp
 private val SEARCH_BAR_HEIGHT = 56.dp
+private val SEARCH_CHIP_SIZE = 36.dp
 
 // Transactions whose note, type name, group or amount contains [query], laid out like the chat with
 // each month's totals counting only the matches. A blank query shows everything.
@@ -537,18 +579,34 @@ private fun buildSearchEntries(
     transactions: List<Transaction>,
     categories: List<Category>,
     query: String,
+    tokens: List<SearchSuggestion>,
 ): List<ChatEntry> {
     val needle = query.trim()
-    if (needle.isEmpty()) return buildChatEntries(transactions, monthSummariesOf(transactions), emptyList(), showEndBalances = false)
+    if (needle.isEmpty() && tokens.isEmpty()) {
+        return buildChatEntries(transactions, monthSummariesOf(transactions), emptyList(), showEndBalances = false)
+    }
     val categoriesById = categories.associateBy { it.id }
     val matches =
         transactions.filter { transaction ->
             val category = transaction.categoryId?.let { categoriesById[it] }
+            // Chips add up: a transaction matching any one of them is in. Text typed after them then
+            // narrows those results down.
+            val matchesToken =
+                tokens.isEmpty() || tokens.any { token ->
+                    when (token) {
+                        is SearchSuggestion.Type -> category?.id == token.category.id
+                        is SearchSuggestion.Group -> category?.group == token.group
+                        is SearchSuggestion.Note -> transaction.note.trim().equals(token.text, ignoreCase = true)
+                    }
+                }
+            matchesToken && (
+                needle.isEmpty() ||
             transaction.note.contains(needle, ignoreCase = true) ||
                 category?.name?.contains(needle, ignoreCase = true) == true ||
                 category?.group?.name?.contains(needle, ignoreCase = true) == true ||
                 FormatUtil.formatAmount(transaction.amountCents).contains(needle) ||
                 FormatUtil.amountToInput(transaction.amountCents).contains(needle)
+            )
         }
     if (matches.isEmpty()) {
         return listOf(ChatEntry.Empty(R.drawable.rounded_search_24, R.string.search_empty_title, R.string.search_empty_desc))
@@ -570,34 +628,189 @@ private fun monthSummariesOf(transactions: List<Transaction>): List<MonthSummary
         }
 }
 
-// The search box that takes the balance's place while searching; it focuses itself when it appears.
+// What the search box offers to complete the typed text to, with the icon to show beside it.
+private sealed interface SearchSuggestion {
+    val text: String
+
+    data class Type(val category: Category) : SearchSuggestion {
+        override val text = category.name
+    }
+
+    data class Group(val group: CategoryGroup, override val text: String) : SearchSuggestion
+
+    data class Note(override val text: String) : SearchSuggestion
+}
+
+// The best completion for [query] from what's already logged: types first, then groups, then notes.
+// Something starting with the query beats something merely containing it; an exact match offers nothing.
+@Composable
+private fun searchSuggestion(
+    query: String,
+    categories: List<Category>,
+    transactions: List<Transaction>,
+    picked: List<SearchSuggestion>,
+): SearchSuggestion? {
+    val needle = query.trim()
+    val groupLabels = CategoryGroup.entries.associateWith { stringResource(it.labelRes) }
+    return remember(needle, categories, transactions, groupLabels, picked) {
+        if (needle.isEmpty()) return@remember null
+        val candidates =
+            categories.filter { !it.isCustom }.map { SearchSuggestion.Type(it) } +
+                categories
+                    .mapNotNull { it.group }
+                    .distinct()
+                    .map { SearchSuggestion.Group(it, groupLabels.getValue(it)) } +
+                transactions
+                    .map { it.note.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .map { SearchSuggestion.Note(it) }
+        val unmatched = candidates.filterNot { it.text.equals(needle, ignoreCase = true) || it in picked }
+        unmatched.firstOrNull { it.text.startsWith(needle, ignoreCase = true) }
+            ?: unmatched.firstOrNull { it.text.contains(needle, ignoreCase = true) }
+    }
+}
+
+// The search box pinned at the bottom while searching; it focuses itself when it appears. A suggested
+// completion sits at its end; picking it turns it into a chip at the start of the box, with the cursor
+// after it. Erasing with nothing typed after the chip removes it and brings back the earlier text.
 @Composable
 private fun SearchField(
     query: String,
     onQueryChange: (String) -> Unit,
+    tokens: List<SearchSuggestion>,
+    suggestion: SearchSuggestion?,
+    onSuggestionPick: (SearchSuggestion) -> Unit,
+    onTokenErase: () -> Unit,
+    onClear: () -> Unit,
 ) {
+    val view = LocalView.current
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // Text set from outside (picking or erasing a chip) puts the cursor at its end.
+    var fieldValue by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    if (fieldValue.text != query) fieldValue = TextFieldValue(query, TextRange(query.length))
+    val hasContent = query.isNotEmpty() || tokens.isNotEmpty()
+
     OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
+        value = fieldValue,
+        onValueChange = {
+            fieldValue = it
+            onQueryChange(it.text)
+        },
         modifier =
             Modifier
                 .fillMaxWidth()
                 .height(SEARCH_BAR_HEIGHT)
-                .focusRequester(focusRequester),
-        placeholder = { Text(stringResource(R.string.search_hint)) },
+                .focusRequester(focusRequester)
+                .onPreviewKeyEvent { event ->
+                    val erasesChip =
+                        tokens.isNotEmpty() && query.isEmpty() && event.key == Key.Backspace && event.type == KeyEventType.KeyDown
+                    if (erasesChip) {
+                        HapticUtil.performUIHaptic(view)
+                        onTokenErase()
+                    }
+                    erasesChip
+                },
+        placeholder = if (tokens.isEmpty()) {
+            { Text(stringResource(R.string.search_hint)) }
+        } else {
+            null
+        },
+        // The picked chip lives in the leading slot: the prefix slot hides itself while the text is
+        // empty, which is exactly when a freshly picked chip needs to show.
         leadingIcon = {
-            Icon(painter = painterResource(id = R.drawable.rounded_search_24), contentDescription = null)
+            Row(
+                modifier = Modifier.padding(start = 12.dp, end = if (tokens.isNotEmpty()) 4.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(painter = painterResource(id = R.drawable.rounded_search_24), contentDescription = null)
+                // Stacked chips scroll sideways once they outgrow their share of the box, newest in view.
+                val chipScroll = rememberScrollState()
+                LaunchedEffect(tokens.size) { chipScroll.animateScrollTo(chipScroll.maxValue) }
+                Row(
+                    modifier =
+                        Modifier
+                            .widthIn(max = 200.dp)
+                            .horizontalScroll(chipScroll),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                tokens.forEach { token ->
+                    // A note has no icon of its own to tell it apart, so it keeps its text.
+                    if (token is SearchSuggestion.Note) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .height(SEARCH_CHIP_SIZE)
+                                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+                                    .padding(start = 8.dp, end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            SuggestionIcon(token, size = 20.dp)
+                            Text(
+                                text = token.text,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 120.dp),
+                            )
+                        }
+                        return@forEach
+                    }
+                    // Types and groups show only their icon, large enough to tell apart at a glance.
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(SEARCH_CHIP_SIZE)
+                                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
+                                .semantics { contentDescription = token.text },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        SuggestionIcon(token, size = SEARCH_CHIP_SIZE - 8.dp)
+                    }
+                }
+                }
+            }
         },
         trailingIcon =
-            if (query.isNotEmpty()) {
+            if (hasContent) {
                 {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.rounded_close_24),
-                            contentDescription = stringResource(R.string.search_clear),
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AnimatedContent(
+                            targetState = suggestion,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "search_suggestion",
+                        ) { shown ->
+                            if (shown != null) {
+                                SuggestionChip(
+                                    onClick = {
+                                        HapticUtil.performUIHaptic(view)
+                                        onSuggestionPick(shown)
+                                    },
+                                    label = {
+                                        Text(
+                                            text = shown.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 140.dp),
+                                        )
+                                    },
+                                    icon = { SuggestionIcon(shown) },
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onClear,
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.rounded_close_24),
+                                contentDescription = stringResource(R.string.search_clear),
+                            )
+                        }
                     }
                 }
             } else {
@@ -613,6 +826,28 @@ private fun SearchField(
             ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
     )
+}
+
+@Composable
+private fun SuggestionIcon(
+    suggestion: SearchSuggestion,
+    size: Dp = 18.dp,
+) {
+    when (suggestion) {
+        is SearchSuggestion.Type -> CategoryIcon(category = suggestion.category, size = size)
+        is SearchSuggestion.Group ->
+            Icon(
+                painter = painterResource(id = suggestion.group.iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(size),
+            )
+        is SearchSuggestion.Note ->
+            Icon(
+                painter = painterResource(id = R.drawable.rounded_description_24),
+                contentDescription = null,
+                modifier = Modifier.size(size),
+            )
+    }
 }
 
 // Only repeating transactions of [frequency]: saved occurrences and upcoming suggestions, in blocks
