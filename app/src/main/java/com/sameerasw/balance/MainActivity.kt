@@ -166,6 +166,12 @@ class MainActivity : AppCompatActivity() {
             BalanceTheme(pitchBlackTheme = isPitchBlackThemeEnabled) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalSheetSharedTransitionScope provides this) {
+                        // Back from the subscriptions view returns to all transactions. Registered before the
+                        // screen so the sheet and any open picker, registered later, get back first.
+                        BackHandler(enabled = viewModel.isSubscriptionsView && sheetTarget == null) {
+                            viewModel.isSubscriptionsView = false
+                        }
+
                         // While a sheet is open the bottom blur grows past its top edge, so the gaps around
                         // the floating sheet show softened content rather than sharp text.
                         val restingBlurHeight =
@@ -272,11 +278,6 @@ class MainActivity : AppCompatActivity() {
                                     }
                                 }
                             }
-                        }
-
-                        // Back from the subscriptions view returns to all transactions; the sheet's own back handling wins while open.
-                        BackHandler(enabled = viewModel.isSubscriptionsView && sheetTarget == null) {
-                            viewModel.isSubscriptionsView = false
                         }
 
                         TransactionSheetHost(
