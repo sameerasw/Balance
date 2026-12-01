@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
@@ -96,12 +97,15 @@ import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
 import com.sameerasw.balance.ui.sheets.SharedAmount
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
+import com.sameerasw.balance.ui.sheets.avatarSurfaceKey
+import com.sameerasw.balance.ui.sheets.categoryHistoryTarget
 import com.sameerasw.balance.ui.sheets.labelRes
 import com.sameerasw.balance.ui.sheets.ruleKeyPrefix
 import com.sameerasw.balance.ui.sheets.sharedKeyPrefix
 import com.sameerasw.balance.ui.sheets.sheetRuleSurfaceKey
 import com.sameerasw.balance.ui.sheets.sheetSharedContainer
 import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
+import com.sameerasw.balance.ui.sheets.shows
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.ui.theme.amountColor
 import com.sameerasw.balance.ui.theme.readablePastel
@@ -175,6 +179,7 @@ fun HomeScreen(
     onTransactionClick: (Transaction) -> Unit,
     onTransactionLongClick: (Transaction) -> Unit,
     onSuggestionClick: (RecurringTransaction) -> Unit,
+    onAvatarClick: (Transaction) -> Unit,
     isSubscriptionsView: Boolean,
     subscriptionFrequency: RepeatFrequency,
     onSubscriptionFrequencyChange: (RepeatFrequency) -> Unit,
@@ -299,6 +304,7 @@ fun HomeScreen(
                                 sheetTransition = sheetTransition,
                                 onClick = { onTransactionClick(entry.transaction) },
                                 onLongClick = { onTransactionLongClick(entry.transaction) },
+                                onAvatarClick = { onAvatarClick(entry.transaction) },
                             )
 
                         is ChatEntry.Totals -> MonthTotals(monthInCents = entry.summary.inCents, monthOutCents = entry.summary.outCents)
@@ -669,6 +675,7 @@ fun TransactionBubble(
     onLongClick: () -> Unit,
     sheetTransition: Transition<TransactionSheetTarget?>? = null,
     isScheduled: Boolean = false,
+    onAvatarClick: () -> Unit = {},
 ) {
     val view = LocalView.current
     val editLabel = stringResource(R.string.action_edit)
@@ -694,19 +701,23 @@ fun TransactionBubble(
         horizontalArrangement = Arrangement.spacedBy(8.dp, if (isDeposit) Alignment.Start else Alignment.End),
         verticalAlignment = Alignment.Bottom,
     ) {
-        if (isDeposit) TransactionAvatar(category)
+        if (isDeposit) BubbleAvatar(transaction, category, sheetTransition, onAvatarClick)
         if (!isDeposit && showTime) TransactionTime(transaction.timestamp)
 
         val isInSheet =
+            sheetTransition != null &&
+                (sheetTransition.currentState.shows(transaction) || sheetTransition.targetState.shows(transaction))
+        // Only the bubble morphing into or out of the sheet needs per-digit shared text; every other
+        // bubble draws its amount as one plain Text, which is far cheaper while scrolling.
+        val touch = rememberTouchDown()
+        // A type's history rows don't share digits, so only this transaction's own sheet needs them.
+        val isOwnSheet =
             sheetTransition != null &&
                 (
                     sheetTransition.currentState?.transactionId == transaction.id ||
                         sheetTransition.targetState?.transactionId == transaction.id
                 )
-        // Only the bubble morphing into or out of the sheet needs per-digit shared text; every other
-        // bubble draws its amount as one plain Text, which is far cheaper while scrolling.
-        val touch = rememberTouchDown()
-        val usesSharedAmount = isInSheet || touch.isDown
+        val usesSharedAmount = isOwnSheet || touch.isDown
         val amountStyle = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded)
         val bubbleSurface: @Composable (Modifier) -> Unit = { surfaceModifier ->
             Surface(
@@ -799,7 +810,7 @@ fun TransactionBubble(
                     }
                 }
                 sheetTransition.AnimatedVisibility(
-                    visible = { it?.transactionId != transaction.id },
+                    visible = { !it.shows(transaction) },
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
@@ -811,7 +822,7 @@ fun TransactionBubble(
         }
 
         if (isDeposit && showTime) TransactionTime(transaction.timestamp)
-        if (!isDeposit) TransactionAvatar(category)
+        if (!isDeposit) BubbleAvatar(transaction, category, sheetTransition, onAvatarClick)
     }
 }
 
@@ -1073,6 +1084,39 @@ private fun TransactionAvatar(category: Category?) {
         CategoryIcon(category = category, size = AVATAR_SIZE)
     } else {
         Spacer(modifier = Modifier.size(AVATAR_SIZE))
+    }
+}
+
+// A saved bubble's avatar opens its type's history, which grows out of it.
+@Composable
+private fun BubbleAvatar(
+    transaction: Transaction,
+    category: Category?,
+    sheetTransition: Transition<TransactionSheetTarget?>?,
+    onClick: () -> Unit,
+) {
+    if (category == null || sheetTransition == null) {
+        TransactionAvatar(category)
+        return
+    }
+    val view = LocalView.current
+    MorphSource(
+        transition = sheetTransition,
+        id = categoryHistoryTarget(transaction),
+        sharedKey = avatarSurfaceKey(transaction.id),
+        shape = CircleShape,
+    ) { morphModifier ->
+        CategoryIcon(
+            category = category,
+            size = AVATAR_SIZE,
+            modifier =
+                morphModifier
+                    .clip(CircleShape)
+                    .clickable {
+                        HapticUtil.performUIHaptic(view)
+                        onClick()
+                    },
+        )
     }
 }
 

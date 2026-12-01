@@ -65,6 +65,7 @@ import com.sameerasw.balance.ui.sheets.MenuSheetTarget
 import com.sameerasw.balance.ui.sheets.TransactionSheetHost
 import com.sameerasw.balance.ui.sheets.TransactionSheetMode
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
+import com.sameerasw.balance.ui.sheets.categoryHistoryTarget
 import com.sameerasw.balance.ui.sheets.sheetSharedContainer
 import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
 import com.sameerasw.balance.ui.theme.BalanceTheme
@@ -197,6 +198,11 @@ class MainActivity : AppCompatActivity() {
                                 isSubscriptionsView = viewModel.isSubscriptionsView,
                                 subscriptionFrequency = viewModel.subscriptionFrequency,
                                 onSubscriptionFrequencyChange = { viewModel.subscriptionFrequency = it },
+                                onAvatarClick = { transaction ->
+                                    if (!isSheetMorphing && sheetTarget == null && transaction.categoryId != null) {
+                                        sheetTarget = categoryHistoryTarget(transaction)
+                                    }
+                                },
                                 onSuggestionClick = { rule ->
                                     if (!isSheetMorphing && sheetTarget == null) {
                                         sheetTarget = TransactionSheetTarget(null, TransactionSheetMode.DETAILS, ruleId = rule.id)
@@ -210,10 +216,10 @@ class MainActivity : AppCompatActivity() {
 
                             // Morphs into the sheet when adding a new transaction.
                             sheetTransition.AnimatedVisibility(
-                                // Only a brand-new transaction morphs out of the whole group; the menu morphs out of its
-                                // middle button alone, and a suggestion has no transaction id either.
+                                // Only a brand-new transaction morphs out of the whole group; the menu, a suggestion and a
+                                // type's history have no transaction id either but open from elsewhere.
                                 visible = {
-                                    !(it != null && it.transactionId == null && it.ruleId == null && it.mode != TransactionSheetMode.MENU)
+                                    !(it != null && it.transactionId == null && it.ruleId == null && it.mode == TransactionSheetMode.EDIT)
                                 },
                                 enter = fadeIn(),
                                 exit = fadeOut(),

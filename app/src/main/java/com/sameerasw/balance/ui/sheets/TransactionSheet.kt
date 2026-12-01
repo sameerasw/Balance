@@ -78,6 +78,7 @@ enum class TransactionSheetMode {
     DETAILS,
     EDIT,
     MENU,
+    HISTORY,
 }
 
 // What the sheet shows; null while it's closed. returnsToDetails is set when editing started from the
@@ -90,7 +91,27 @@ data class TransactionSheetTarget(
     val newType: TransactionType = TransactionType.WITHDRAWAL,
     // Set when showing a suggested repeat instead of a saved transaction.
     val ruleId: Long? = null,
+    // For HISTORY: the type whose transactions are listed, and the bubble whose avatar opened it.
+    val categoryId: Long? = null,
+    val sourceTransactionId: Long? = null,
 )
+
+fun categoryHistoryTarget(transaction: Transaction): TransactionSheetTarget =
+    TransactionSheetTarget(
+        transactionId = null,
+        mode = TransactionSheetMode.HISTORY,
+        categoryId = transaction.categoryId,
+        sourceTransactionId = transaction.id,
+    )
+
+// Whether this sheet state shows [transaction]: its own details or edit, or its type's history, where
+// its bubble morphs into a row.
+fun TransactionSheetTarget?.shows(transaction: Transaction): Boolean =
+    this != null &&
+        (
+            transactionId == transaction.id ||
+                (mode == TransactionSheetMode.HISTORY && categoryId != null && categoryId == transaction.categoryId)
+        )
 
 // The menu opened from the middle floating button.
 val MenuSheetTarget = TransactionSheetTarget(transactionId = null, mode = TransactionSheetMode.MENU)
@@ -197,6 +218,7 @@ fun TransactionSheetHost(
                     surfaceKey =
                         when {
                             shown.mode == TransactionSheetMode.MENU -> SHEET_MENU_SURFACE_KEY
+                            shown.mode == TransactionSheetMode.HISTORY -> avatarSurfaceKey(shown.sourceTransactionId)
                             shown.ruleId != null -> sheetRuleSurfaceKey(shown.ruleId)
                             else -> sheetSurfaceKey(shown.transactionId)
                         },
@@ -218,13 +240,21 @@ fun TransactionSheetHost(
                                     },
                                 )
                         },
-                        contentKey = { it?.let { state -> "${state.transactionId}_${state.ruleId}_${state.mode}" } },
+                        contentKey = { it?.let { state -> "${state.transactionId}_${state.ruleId}_${state.categoryId}_${state.mode}" } },
                     ) { state ->
                         if (state == null) return@AnimatedContent
                         val transaction = state.transactionId?.let { id -> transactions.firstOrNull { it.id == id } }
                         val rule = state.ruleId?.let { id -> recurringRules.firstOrNull { it.id == id } }
                         CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
-                            if (state.mode == TransactionSheetMode.MENU) {
+                            if (state.mode == TransactionSheetMode.HISTORY) {
+                                val category = state.categoryId?.let { id -> categories.firstOrNull { it.id == id } }
+                                if (category != null) {
+                                    CategoryHistoryContent(
+                                        category = category,
+                                        transactions = transactions.filter { it.categoryId == category.id },
+                                    )
+                                }
+                            } else if (state.mode == TransactionSheetMode.MENU) {
                                 MenuSheetContent(
                                     isSubscriptionsView = isSubscriptionsView,
                                     onSubscriptionsViewChange = { subscriptions ->

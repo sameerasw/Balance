@@ -111,4 +111,8 @@
     <string name="developer_options_empty_shrug">¯\\_(ツ)_/¯</string>
     <string name="developer_options_enabled_toast">Developer options enabled</string>
     <string name="developer_options_disabled_toast">Developer options disabled</string>
+    <plurals name="history_count">
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
+    </plurals>
 </resources>

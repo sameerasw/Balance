@@ -101,3 +101,6 @@ fun ruleKeyPrefix(ruleId: Long): String = "rule_$ruleId"
 fun sheetRuleSurfaceKey(ruleId: Long): String = "surface_${ruleKeyPrefix(ruleId)}"
 
 const val SHEET_MENU_SURFACE_KEY = "surface_menu"
+
+// A type's history sheet grows out of the avatar that was tapped, on one particular bubble.
+fun avatarSurfaceKey(transactionId: Long?): String = "surface_avatar_$transactionId"
