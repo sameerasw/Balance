@@ -50,6 +50,7 @@ fun SuggestionDetailsContent(
     onConfirm: () -> Unit,
     onStop: () -> Unit,
     onEdit: () -> Unit,
+    onSkip: () -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -156,6 +157,26 @@ fun SuggestionDetailsContent(
                 Icon(
                     painter = painterResource(id = R.drawable.rounded_edit_24),
                     contentDescription = stringResource(R.string.action_edit),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Button(
+                onClick = {
+                    HapticUtil.performVirtualKeyHaptic(view)
+                    onSkip()
+                },
+                shape = RoundedCornerShape(INNER_CORNER),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(width = 56.dp, height = BOTTOM_ROW_HEIGHT),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_skip_next_24),
+                    contentDescription = stringResource(R.string.action_skip),
                     modifier = Modifier.size(20.dp),
                 )
             }

@@ -207,6 +207,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { recurringRepository.confirmNext(rule) }
     }
 
+    fun skipRecurring(rule: RecurringTransaction) {
+        viewModelScope.launch { recurringRepository.skipNext(rule) }
+    }
+
     // Home shows only repeating transactions while this is on, grouped by subscriptionFrequency's periods.
     var isSubscriptionsView by mutableStateOf(false)
     var subscriptionFrequency by mutableStateOf(RepeatFrequency.MONTHLY)

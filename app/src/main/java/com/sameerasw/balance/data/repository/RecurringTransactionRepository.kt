@@ -21,6 +21,9 @@ class RecurringTransactionRepository(context: Context) {
 
     suspend fun stopRule(id: Long) = dao.stop(id)
 
+    // Passes over the next occurrence without recording it; the one after becomes the next.
+    suspend fun skipNext(rule: RecurringTransaction) = dao.setOccurrencesCreated(rule.id, rule.occurrencesCreated + 1)
+
     // Ends the old schedule and continues with the edited one from its next occurrence.
     suspend fun renewRule(
         old: RecurringTransaction,

@@ -328,6 +328,7 @@ class MainActivity : AppCompatActivity() {
                             onStopEditing = viewModel::clearDraft,
                             onConfirmRule = viewModel::confirmRecurring,
                             onStopRule = viewModel::stopRecurringRule,
+                            onSkipRule = viewModel::skipRecurring,
                             onRenewRule = viewModel::renewRecurring,
                             onDelete = viewModel::deleteTransaction,
                             isSubscriptionsView = viewModel.isSubscriptionsView,

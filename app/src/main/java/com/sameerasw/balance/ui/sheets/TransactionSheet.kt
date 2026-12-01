@@ -146,6 +146,7 @@ fun TransactionSheetHost(
     onStopEditing: () -> Unit,
     onConfirmRule: (RecurringTransaction) -> Unit,
     onStopRule: (Long) -> Unit,
+    onSkipRule: (RecurringTransaction) -> Unit,
     onRenewRule: (
         rule: RecurringTransaction,
         type: TransactionType,
@@ -356,6 +357,10 @@ fun TransactionSheetHost(
                                         },
                                         onEdit = {
                                             onTargetChange(state.copy(mode = TransactionSheetMode.EDIT, returnsToDetails = true))
+                                        },
+                                        onSkip = {
+                                            onSkipRule(rule)
+                                            onTargetChange(null)
                                         },
                                     )
                                 }
