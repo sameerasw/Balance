@@ -12,6 +12,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
@@ -19,6 +22,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -119,6 +123,7 @@ class MainActivity : AppCompatActivity() {
             val isShowTimeEnabled by viewModel.isShowTimeEnabled
             // What the transaction sheet is showing; null while it's closed.
             var sheetTarget by remember { mutableStateOf<TransactionSheetTarget?>(null) }
+            var sheetHeight by remember { mutableStateOf(0.dp) }
             // One transition for the sheet drives the bubbles, the FAB and the sheet itself, which is what
             // lets the tapped bubble (or the FAB) morph into the sheet and back.
             val sheetTransition = updateTransition(sheetTarget, label = "transaction_sheet")
@@ -160,7 +165,21 @@ class MainActivity : AppCompatActivity() {
             BalanceTheme(pitchBlackTheme = isPitchBlackThemeEnabled) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalSheetSharedTransitionScope provides this) {
-                        BlurredScreen(isBlurEnabled = isBlurEnabled) { scrollContentModifier ->
+                        // While a sheet is open the bottom blur grows past its top edge, so the gaps around
+                        // the floating sheet show softened content rather than sharp text.
+                        val restingBlurHeight =
+                            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + RESTING_BOTTOM_BLUR_EXTRA
+                        val bottomBlurHeight by animateDpAsState(
+                            targetValue =
+                                if (sheetTarget != null) {
+                                    maxOf(sheetHeight + SHEET_BLUR_OVERREACH, restingBlurHeight)
+                                } else {
+                                    restingBlurHeight
+                                },
+                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                            label = "bottom_blur_height",
+                        )
+                        BlurredScreen(isBlurEnabled = isBlurEnabled, bottomBlurHeight = bottomBlurHeight) { scrollContentModifier ->
                             val contentOffsetY = with(density) { (1f - entranceProgress.value) * 300.dp.toPx() }
                             val fabOffsetY = with(density) { (1f - entranceProgress.value) * 150.dp.toPx() }
 
@@ -255,6 +274,7 @@ class MainActivity : AppCompatActivity() {
                         }
 
                         TransactionSheetHost(
+                            onSheetHeightChange = { sheetHeight = it },
                             transition = sheetTransition,
                             transactions = transactions,
                             recurringRules = recurringRules,
@@ -286,3 +306,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
+
+// Matches BlurredScreen's own resting height, so nothing jumps when the override takes over.
+private val RESTING_BOTTOM_BLUR_EXTRA = 96.dp
+
+// How far above an open sheet's top edge the blur reaches. The blur fades out towards its top, so it
+// has to reach well past the sheet for the area right above it to still be properly soft.
+private val SHEET_BLUR_OVERREACH = 320.dp

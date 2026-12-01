@@ -12,6 +12,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.ui.modifiers.BlurDirection
 import com.sameerasw.balance.ui.modifiers.progressiveBlur
@@ -23,6 +24,8 @@ import com.sameerasw.balance.ui.modifiers.progressiveBlur
 @Composable
 fun BlurredScreen(
     isBlurEnabled: Boolean,
+    // Overrides the bottom blur's height, e.g. to reach above an open sheet.
+    bottomBlurHeight: Dp? = null,
     content: @Composable BoxScope.(scrollContentModifier: Modifier) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -48,7 +51,7 @@ fun BlurredScreen(
             // Just enough to soften content under the navigation bar; there is no bottom toolbar to cover.
             val bottomBlurHeightPx =
                 with(density) {
-                    (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BOTTOM_BLUR_EXTRA).toPx()
+                    (bottomBlurHeight ?: (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BOTTOM_BLUR_EXTRA)).toPx()
                 }
             content(
                 Modifier.progressiveBlur(

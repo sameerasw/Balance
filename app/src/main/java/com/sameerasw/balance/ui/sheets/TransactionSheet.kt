@@ -53,6 +53,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -135,6 +136,8 @@ fun TransactionSheetHost(
         repeat: RepeatFrequency?,
     ) -> Unit,
     modifier: Modifier = Modifier,
+    // Reports how far the open sheet reaches up from the bottom of the screen, gap included.
+    onSheetHeightChange: (Dp) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -200,6 +203,7 @@ fun TransactionSheetHost(
                     maxHeight = maxSheetHeight,
                     isMorphing = transition.currentState != transition.targetState,
                     onDismiss = close,
+                    onHeightChange = onSheetHeightChange,
                 ) {
                     transition.AnimatedContent(
                         transitionSpec = {
@@ -325,6 +329,7 @@ private fun SheetSurface(
     // heading for fixed targets; dragging the sheet then would leave them behind, so drags wait.
     isMorphing: Boolean,
     onDismiss: () -> Unit,
+    onHeightChange: (Dp) -> Unit,
     content: @Composable () -> Unit,
 ) {
     val canDrag by rememberUpdatedState(!isMorphing)
@@ -389,6 +394,7 @@ private fun SheetSurface(
         modifier =
             Modifier
                 .floatingSheetPadding()
+                .onSizeChanged { size -> onHeightChange(with(density) { size.height.toDp() } + FloatingSheetDefaults.Gap) }
                 .fillMaxWidth()
                 .offset { IntOffset(0, dragOffset.roundToInt()) }
                 .sheetSharedContainer(surfaceKey, shape)
