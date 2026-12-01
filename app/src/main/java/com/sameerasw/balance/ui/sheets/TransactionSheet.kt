@@ -157,6 +157,7 @@ fun TransactionSheetHost(
         repeat: RepeatFrequency?,
     ) -> Unit,
     onDelete: (Transaction) -> Unit,
+    onDuplicate: (Transaction, Long) -> Unit,
     isSubscriptionsView: Boolean,
     onSubscriptionsViewChange: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
@@ -376,6 +377,10 @@ fun TransactionSheetHost(
                                     onDelete = {
                                         onTargetChange(null)
                                         onDelete(transaction)
+                                    },
+                                    onDuplicate = { timestamp ->
+                                        onTargetChange(null)
+                                        onDuplicate(transaction, timestamp)
                                     },
                                 )
                             } else {

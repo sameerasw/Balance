@@ -331,6 +331,9 @@ class MainActivity : AppCompatActivity() {
                             onSkipRule = viewModel::skipRecurring,
                             onRenewRule = viewModel::renewRecurring,
                             onDelete = viewModel::deleteTransaction,
+                            onDuplicate = { original, timestamp ->
+                                viewModel.addTransaction(original.type, original.amountCents, original.note, original.categoryId, timestamp)
+                            },
                             isSubscriptionsView = viewModel.isSubscriptionsView,
                             onSubscriptionsViewChange = { viewModel.isSubscriptionsView = it },
                             onOpenSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
