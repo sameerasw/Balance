@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,6 +67,9 @@ import com.sameerasw.balance.domain.model.RepeatFrequency
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.ui.components.FloatingSheetDefaults
+import com.sameerasw.balance.ui.components.floatingSheetPadding
+import com.sameerasw.balance.ui.components.rememberFloatingSheetShape
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -166,7 +168,8 @@ fun TransactionSheetHost(
     CompositionLocalProvider(LocalScreenOverlaySlot provides screenOverlay) {
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val maxSheetHeight =
-            maxHeight - WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 16.dp
+            maxHeight -
+                WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 16.dp - FloatingSheetDefaults.Gap
 
         transition.AnimatedVisibility(visible = { it != null }, enter = fadeIn(), exit = fadeOut()) {
             Box(
@@ -312,7 +315,7 @@ fun TransactionSheetHost(
     }
 }
 
-// Top-rounded sheet surface. Dragging down (on the handle, or on the content once it is scrolled to
+// Floating sheet surface, inset from the screen edges. Dragging down (on the handle, or on the content once it is scrolled to
 // the top) moves it with the finger; letting go far or fast enough closes it, otherwise it springs back.
 @Composable
 private fun SheetSurface(
@@ -381,10 +384,11 @@ private fun SheetSurface(
             }
         }
 
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    val shape = rememberFloatingSheetShape()
     Surface(
         modifier =
             Modifier
+                .floatingSheetPadding()
                 .fillMaxWidth()
                 .offset { IntOffset(0, dragOffset.roundToInt()) }
                 .sheetSharedContainer(surfaceKey, shape)
@@ -397,7 +401,6 @@ private fun SheetSurface(
                 Modifier
                     .nestedScroll(nestedScroll)
                     .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
                     .imePadding(),
         ) {
             Box(
