@@ -1,12 +1,10 @@
 package com.sameerasw.balance.ui.features
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -140,21 +138,13 @@ private fun CategoryRow(
     )
 }
 
-// The type's group as a small icon in the group's colours.
+// The type's group as a small icon.
 @Composable
 private fun GroupBadge(group: CategoryGroup) {
-    Box(
-        modifier =
-            Modifier
-                .size(28.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(id = group.iconRes),
-            contentDescription = stringResource(group.labelRes),
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size(16.dp),
-        )
-    }
+    Icon(
+        painter = painterResource(id = group.iconRes),
+        contentDescription = stringResource(group.labelRes),
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.size(20.dp),
+    )
 }
