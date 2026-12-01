@@ -35,6 +35,31 @@ object HapticUtil {
         view.performHapticFeedback(constant)
     }
 
+    // A short rising rumble that settles into a light tingle, for a transaction just added.
+    fun performCreatedHaptic(view: View) {
+        if (!isAppHapticsEnabled.value) return
+        val vibrator = view.context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        val primitives =
+            intArrayOf(
+                VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                VibrationEffect.Composition.PRIMITIVE_TICK,
+            )
+        if (vibrator == null || !vibrator.areAllPrimitivesSupported(*primitives)) {
+            view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            return
+        }
+        val effect =
+            VibrationEffect
+                .startComposition()
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.3f)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.5f, 25)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.7f, 25)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.4f, 45)
+                .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.25f, 30)
+                .compose()
+        vibrator.vibrate(effect)
+    }
+
     fun performVirtualKeyHaptic(view: View) {
         if (!isAppHapticsEnabled.value) return
         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)

@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -72,6 +73,7 @@ import com.sameerasw.balance.ui.sheets.sheetSharedContainer
 import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
 import com.sameerasw.balance.ui.theme.BalanceTheme
 import com.sameerasw.balance.utils.AppLock
+import com.sameerasw.balance.utils.HapticUtil
 import com.sameerasw.balance.utils.setupEdgeToEdge
 import com.sameerasw.balance.viewmodels.MainViewModel
 import com.sameerasw.balance.widget.BalanceWidget
@@ -192,6 +194,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
+            val rootView = LocalView.current
             BalanceTheme(pitchBlackTheme = isPitchBlackThemeEnabled) {
                 SharedTransitionLayout {
                     CompositionLocalProvider(LocalSheetSharedTransitionScope provides this) {
@@ -326,13 +329,17 @@ class MainActivity : AppCompatActivity() {
                             onTargetChange = { sheetTarget = it },
                             onStartEditing = viewModel::startEditing,
                             onStopEditing = viewModel::clearDraft,
-                            onConfirmRule = viewModel::confirmRecurring,
+                            onConfirmRule = { rule ->
+                                viewModel.confirmRecurring(rule)
+                                HapticUtil.performCreatedHaptic(rootView)
+                            },
                             onStopRule = viewModel::stopRecurringRule,
                             onSkipRule = viewModel::skipRecurring,
                             onRenewRule = viewModel::renewRecurring,
                             onDelete = viewModel::deleteTransaction,
                             onDuplicate = { original, timestamp ->
                                 viewModel.addTransaction(original.type, original.amountCents, original.note, original.categoryId, timestamp)
+                                HapticUtil.performCreatedHaptic(rootView)
                             },
                             isSubscriptionsView = viewModel.isSubscriptionsView,
                             onSubscriptionsViewChange = { viewModel.isSubscriptionsView = it },
@@ -344,6 +351,7 @@ class MainActivity : AppCompatActivity() {
                                     viewModel.updateTransaction(original, type, amountCents, note, categoryId, timestamp, repeat)
                                 } else {
                                     viewModel.addTransaction(type, amountCents, note, categoryId, timestamp, repeat)
+                                    HapticUtil.performCreatedHaptic(rootView)
                                 }
                             },
                         )
