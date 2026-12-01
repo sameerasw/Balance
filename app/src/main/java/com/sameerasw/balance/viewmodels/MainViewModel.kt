@@ -10,10 +10,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sameerasw.balance.R
 import com.sameerasw.balance.data.repository.CategoryRepository
+import com.sameerasw.balance.data.repository.RecurringTransactionRepository
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.MonthSummary
+import com.sameerasw.balance.domain.model.RecurringTransaction
+import com.sameerasw.balance.domain.model.RepeatFrequency
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
@@ -27,6 +30,7 @@ import kotlinx.coroutines.launch
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val transactionRepository = TransactionRepository(application)
     private val categoryRepository = CategoryRepository(application)
+    private val recurringRepository = RecurringTransactionRepository(application)
 
     val isPitchBlackThemeEnabled = mutableStateOf(false)
     val isBlurEnabled = mutableStateOf(true)
@@ -37,6 +41,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val transactions = mutableStateOf<List<Transaction>>(emptyList())
 
     val categories = mutableStateOf<List<Category>>(emptyList())
+
+    val recurringRules = mutableStateOf<List<RecurringTransaction>>(emptyList())
+
+    // Refreshed whenever a screen resumes, so suggestions come and go as days pass.
+    private val nowMillis = mutableStateOf(System.currentTimeMillis())
+
+    // Repeating occurrences due within the next 3 days, or already due but not confirmed. Shown as
+    // suggestions; they don't count towards any total until confirmed.
+    val suggestedOccurrences =
+        derivedStateOf {
+            val horizon = nowMillis.value + SUGGESTION_WINDOW_MS
+            recurringRules.value.filter { it.nextDueAt <= horizon }
+        }
 
     // False until the first load from Room, so screens can wait instead of laying out an empty list first.
     val areCategoriesLoaded = mutableStateOf(false)
@@ -92,6 +109,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            recurringRepository.observeRules().collect { recurringRules.value = it }
+        }
+        viewModelScope.launch {
             categoryRepository.observeCategories().collect {
                 categories.value = it
                 areCategoriesLoaded.value = true
@@ -138,17 +158,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         note: String,
         categoryId: Long?,
         timestamp: Long?,
+        repeat: RepeatFrequency? = null,
     ) {
-        if (draft.value != null) isDraftCommitted = true
-        viewModelScope.launch {
-            transactionRepository.addTransaction(
-                type = type,
-                amountCents = amountCents,
-                note = note,
-                categoryId = categoryId,
-                timestamp = timestamp ?: System.currentTimeMillis(),
-            )
+        val at = timestamp ?: System.currentTimeMillis()
+        val isDue = at <= System.currentTimeMillis()
+        // The entered transaction is recorded now unless its date is still ahead. A repeat only adds a
+        // schedule: later occurrences show up as suggestions and count once confirmed.
+        if (isDue) {
+            if (draft.value != null) isDraftCommitted = true
+        } else if (repeat != null) {
+            draft.value = null
         }
+        viewModelScope.launch {
+            if (isDue || repeat == null) {
+                transactionRepository.addTransaction(
+                    type = type,
+                    amountCents = amountCents,
+                    note = note,
+                    categoryId = categoryId,
+                    timestamp = at,
+                )
+            }
+            if (repeat != null) {
+                recurringRepository.addRule(
+                    RecurringTransaction(
+                        id = 0,
+                        type = type,
+                        amountCents = amountCents,
+                        note = note,
+                        categoryId = categoryId,
+                        frequency = repeat,
+                        startAt = at,
+                        occurrencesCreated = if (isDue) 1 else 0,
+                    ),
+                )
+            }
+        }
+    }
+
+    // Records a suggested occurrence as a real transaction at its scheduled time.
+    fun confirmRecurring(rule: RecurringTransaction) {
+        viewModelScope.launch { recurringRepository.confirmNext(rule) }
+    }
+
+    // Stops a rule; transactions it already added stay.
+    fun deleteRecurringRule(id: Long) {
+        viewModelScope.launch { recurringRepository.deleteRule(id) }
     }
 
     // Keeps the original timestamp unless a new date and time was picked.
@@ -209,6 +264,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun check(context: Context) {
+        nowMillis.value = System.currentTimeMillis()
         val repo = SettingsRepository(context)
         isPitchBlackThemeEnabled.value = repo.isPitchBlackThemeEnabled()
         isBlurEnabled.value = repo.isBlurEnabled()
@@ -244,3 +300,5 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         isDeveloperModeEnabled.value = enabled
     }
 }
+
+private const val SUGGESTION_WINDOW_MS = 3L * 24 * 60 * 60 * 1000

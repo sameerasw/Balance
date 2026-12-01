@@ -94,3 +94,8 @@ fun Modifier.sheetSharedText(key: String): Modifier {
 fun sharedKeyPrefix(transactionId: Long?): String = transactionId?.toString() ?: "new"
 
 fun sheetSurfaceKey(transactionId: Long?): String = "surface_${sharedKeyPrefix(transactionId)}"
+
+// A suggested repeat isn't a transaction yet, so it gets its own namespace.
+fun ruleKeyPrefix(ruleId: Long): String = "rule_$ruleId"
+
+fun sheetRuleSurfaceKey(ruleId: Long): String = "surface_${ruleKeyPrefix(ruleId)}"

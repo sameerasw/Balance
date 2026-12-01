@@ -38,10 +38,14 @@ interface CategoryDao {
     @Query("UPDATE transactions SET category_id = NULL WHERE category_id = :id")
     suspend fun detachTransactions(id: Long)
 
+    @Query("UPDATE recurring_transactions SET category_id = NULL WHERE category_id = :id")
+    suspend fun detachRecurring(id: Long)
+
     // Clears the link explicitly too, so deleting never depends on foreign keys being enforced.
     @Transaction
     suspend fun delete(id: Long) {
         detachTransactions(id)
+        detachRecurring(id)
         deleteById(id)
     }
 }

@@ -19,6 +19,17 @@
     <string name="keypad_backspace">Delete</string>
 
     <string name="transaction_date_today">Today</string>
+    <string name="repeat_never">Doesn\'t repeat</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="repeat_yearly">Yearly</string>
+    <string name="repeat_next">Next: %1$s</string>
+    <string name="repeat_stop">Stop repeating</string>
+    <string name="repeat_suggestion">Repeats %1$s</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_stop">Stop</string>
+    <string name="settings_section_repeating">Repeating</string>
     <string name="transaction_time_now">Now</string>
     <string name="action_edit">Edit</string>
     <string name="action_details">Details</string>

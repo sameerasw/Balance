@@ -108,6 +108,8 @@ class MainActivity : AppCompatActivity() {
             val monthSummaries by viewModel.monthSummaries
             val transactions by viewModel.transactions
             val categories by viewModel.categories
+            val recurringRules by viewModel.recurringRules
+            val suggestedOccurrences by viewModel.suggestedOccurrences
             val isShowTimeEnabled by viewModel.isShowTimeEnabled
             // What the transaction sheet is showing; null while it's closed.
             var sheetTarget by remember { mutableStateOf<TransactionSheetTarget?>(null) }
@@ -160,11 +162,17 @@ class MainActivity : AppCompatActivity() {
                                 balanceCents = balanceCents,
                                 monthSummaries = monthSummaries,
                                 transactions = transactions,
+                                suggestions = suggestedOccurrences,
                                 categories = categories,
                                 showTime = isShowTimeEnabled,
                                 sheetTransition = sheetTransition,
                                 onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS, it.type) },
                                 onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT, it.type) },
+                                onSuggestionClick = { rule ->
+                                    if (!isSheetMorphing && sheetTarget == null) {
+                                        sheetTarget = TransactionSheetTarget(null, TransactionSheetMode.DETAILS, ruleId = rule.id)
+                                    }
+                                },
                                 modifier =
                                     scrollContentModifier
                                         .offset { IntOffset(0, contentOffsetY.toInt()) }
@@ -173,7 +181,8 @@ class MainActivity : AppCompatActivity() {
 
                             // Morphs into the sheet when adding a new transaction.
                             sheetTransition.AnimatedVisibility(
-                                visible = { !(it != null && it.transactionId == null) },
+                                // Only a brand-new transaction morphs out of the buttons; a suggestion has no transaction id either.
+                                visible = { !(it != null && it.transactionId == null && it.ruleId == null) },
                                 enter = fadeIn(),
                                 exit = fadeOut(),
                                 modifier =
@@ -201,18 +210,21 @@ class MainActivity : AppCompatActivity() {
                         TransactionSheetHost(
                             transition = sheetTransition,
                             transactions = transactions,
+                            recurringRules = recurringRules,
                             categories = categories,
                             balanceCents = balanceCents,
                             balanceAfter = viewModel::balanceAfter,
                             onTargetChange = { sheetTarget = it },
                             onStartEditing = viewModel::startEditing,
                             onStopEditing = viewModel::clearDraft,
+                            onConfirmRule = viewModel::confirmRecurring,
+                            onStopRule = viewModel::deleteRecurringRule,
                             onDraftChange = viewModel::updateDraft,
-                            onSave = { original, type, amountCents, note, categoryId, timestamp ->
+                            onSave = { original, type, amountCents, note, categoryId, timestamp, repeat ->
                                 if (original != null) {
                                     viewModel.updateTransaction(original, type, amountCents, note, categoryId, timestamp)
                                 } else {
-                                    viewModel.addTransaction(type, amountCents, note, categoryId, timestamp)
+                                    viewModel.addTransaction(type, amountCents, note, categoryId, timestamp, repeat)
                                 }
                             },
                         )

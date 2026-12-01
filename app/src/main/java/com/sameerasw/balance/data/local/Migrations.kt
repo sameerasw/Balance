@@ -53,3 +53,25 @@ val MIGRATION_3_4 =
             db.execSQL("UPDATE `categories` SET `sort_order` = `id`")
         }
     }
+
+// v5: repeating transactions. A new table only; existing data is untouched.
+val MIGRATION_4_5 =
+    object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `recurring_transactions` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`type` TEXT NOT NULL, " +
+                    "`amount_cents` INTEGER NOT NULL, " +
+                    "`note` TEXT NOT NULL, " +
+                    "`category_id` INTEGER, " +
+                    "`frequency` TEXT NOT NULL, " +
+                    "`start_at` INTEGER NOT NULL, " +
+                    "`occurrences_created` INTEGER NOT NULL, " +
+                    "FOREIGN KEY(`category_id`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_recurring_transactions_category_id` ON `recurring_transactions` (`category_id`)",
+            )
+        }
+    }

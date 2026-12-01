@@ -40,6 +40,7 @@ fun SettingsScreen(
     val isShowTimeEnabled by viewModel.isShowTimeEnabled
     var showHelpSheet by remember { mutableStateOf(false) }
     val categories by viewModel.categories
+    val recurringRules by viewModel.recurringRules
     var categorySheet by remember { mutableStateOf<CategorySheetTarget?>(null) }
 
     // Wait for the type lists so the screen doesn't lay out without them and then jump down.
@@ -61,6 +62,15 @@ fun SettingsScreen(
                     onCategoryClick = { categorySheet = CategorySheetTarget(it, it.type) },
                     onAddClick = { categorySheet = CategorySheetTarget(null, type) },
                     onReorder = viewModel::reorderCategories,
+                )
+            }
+
+            if (recurringRules.isNotEmpty()) {
+                SectionLabel(stringResource(R.string.settings_section_repeating))
+                RecurringList(
+                    rules = recurringRules,
+                    categories = categories,
+                    onStop = viewModel::deleteRecurringRule,
                 )
             }
 

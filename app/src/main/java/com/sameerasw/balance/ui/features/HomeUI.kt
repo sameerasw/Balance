@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.MonthSummary
+import com.sameerasw.balance.domain.model.RecurringTransaction
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
@@ -71,7 +79,9 @@ import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
 import com.sameerasw.balance.ui.sheets.SharedAmount
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
+import com.sameerasw.balance.ui.sheets.labelRes
 import com.sameerasw.balance.ui.sheets.sharedKeyPrefix
+import com.sameerasw.balance.ui.sheets.sheetRuleSurfaceKey
 import com.sameerasw.balance.ui.sheets.sheetSharedContainer
 import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
@@ -135,17 +145,20 @@ fun HomeScreen(
     balanceCents: Long,
     monthSummaries: List<MonthSummary>,
     transactions: List<Transaction>,
+    suggestions: List<RecurringTransaction>,
     categories: List<Category>,
     showTime: Boolean,
     sheetTransition: Transition<TransactionSheetTarget?>?,
     onTransactionClick: (Transaction) -> Unit,
     onTransactionLongClick: (Transaction) -> Unit,
+    onSuggestionClick: (RecurringTransaction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
     val headerState = rememberPullTitleHeaderState(fromBottom = true)
     val categoriesById = categories.associateBy { it.id }
-    val entries = remember(transactions, monthSummaries) { buildChatEntries(transactions, monthSummaries) }
+    val entries =
+        remember(transactions, monthSummaries, suggestions) { buildChatEntries(transactions, monthSummaries, suggestions) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // The tapped chip's day while the jump-to-date picker is open; the chip morphs into the picker.
@@ -207,6 +220,15 @@ fun HomeScreen(
                             )
 
                         is ChatEntry.MonthStart -> MonthStartDivider(entry.month)
+
+                        is ChatEntry.Suggestion ->
+                            SuggestedBubble(
+                                rule = entry.rule,
+                                category = entry.rule.categoryId?.let { categoriesById[it] },
+                                showTime = showTime,
+                                sheetTransition = sheetTransition,
+                                onClick = { onSuggestionClick(entry.rule) },
+                            )
 
                         is ChatEntry.Bubble ->
                             TransactionBubble(
@@ -286,6 +308,11 @@ private sealed interface ChatEntry {
         override val topGap = BUBBLE_GAP
     }
 
+    data class Suggestion(val rule: RecurringTransaction) : ChatEntry {
+        override val key = "rule_${rule.id}"
+        override val topGap = BUBBLE_GAP
+    }
+
     data class Totals(val summary: MonthSummary) : ChatEntry {
         override val key = "totals_${summary.month}"
         override val topGap = BLOCK_GAP
@@ -302,36 +329,68 @@ private sealed interface ChatEntry {
 private fun buildChatEntries(
     transactions: List<Transaction>,
     monthSummaries: List<MonthSummary>,
+    suggestions: List<RecurringTransaction>,
 ): List<ChatEntry> {
     val zone = ZoneId.systemDefault()
     val entries = mutableListOf<ChatEntry>()
-    if (transactions.isEmpty()) entries += ChatEntry.Empty
+    if (transactions.isEmpty() && suggestions.isEmpty()) entries += ChatEntry.Empty
 
-    // The list comes newest first; a chat reads oldest to newest downwards.
-    val transactionsByMonth =
-        transactions.asReversed().groupBy { YearMonth.from(Instant.ofEpochMilli(it.timestamp).atZone(zone)) }
+    fun monthOf(timestamp: Long) = YearMonth.from(Instant.ofEpochMilli(timestamp).atZone(zone))
 
-    monthSummaries.forEachIndexed { index, summary ->
+    // Real transactions and suggested repeats share the timeline, oldest first like a chat.
+    val items =
+        (transactions.map { ChatItem.Saved(it) } + suggestions.map { ChatItem.Suggested(it) })
+            .sortedWith(compareBy<ChatItem> { it.timestamp }.thenBy { it.isSuggestion })
+    val itemsByMonth = items.groupBy { monthOf(it.timestamp) }
+
+    // A suggestion can fall in a month with nothing saved yet; it still gets a block, with zero totals
+    // since suggestions don't count.
+    val summariesByMonth = monthSummaries.associateBy { it.month }
+    val months = (summariesByMonth.keys + itemsByMonth.keys).sorted()
+    var lastEndBalance = 0L
+
+    months.forEachIndexed { index, month ->
+        val summary = summariesByMonth[month] ?: MonthSummary(month, 0, 0, lastEndBalance)
+        lastEndBalance = summary.endBalanceCents
         var previousDay: LocalDate? = null
-        val monthTransactions = transactionsByMonth[summary.month].orEmpty()
-        if (monthTransactions.isNotEmpty()) {
-            entries += ChatEntry.MonthStart(summary.month, topGap = if (entries.isEmpty()) 0.dp else BLOCK_GAP)
+        val monthItems = itemsByMonth[month].orEmpty()
+        if (monthItems.isNotEmpty()) {
+            entries += ChatEntry.MonthStart(month, topGap = if (entries.isEmpty()) 0.dp else BLOCK_GAP)
         }
-        monthTransactions.forEach { transaction ->
-            // Like a chat app: a centered date chip before the first transaction of each day.
-            val day = Instant.ofEpochMilli(transaction.timestamp).atZone(zone).toLocalDate()
+        monthItems.forEach { item ->
+            // Like a chat app: a centered date chip before the first entry of each day.
+            val day = Instant.ofEpochMilli(item.timestamp).atZone(zone).toLocalDate()
             if (day != previousDay) {
                 // The first day of a month sits right under the month divider.
                 val gap = if (previousDay == null) BUBBLE_GAP else BLOCK_GAP
-                entries += ChatEntry.Day(transaction.timestamp, day, topGap = gap)
+                entries += ChatEntry.Day(item.timestamp, day, topGap = gap)
                 previousDay = day
             }
-            entries += ChatEntry.Bubble(transaction)
+            entries +=
+                when (item) {
+                    is ChatItem.Saved -> ChatEntry.Bubble(item.transaction)
+                    is ChatItem.Suggested -> ChatEntry.Suggestion(item.rule)
+                }
         }
         entries += ChatEntry.Totals(summary)
-        if (index < monthSummaries.lastIndex) entries += ChatEntry.EndBalance(summary)
+        if (index < months.lastIndex) entries += ChatEntry.EndBalance(summary)
     }
     return entries
+}
+
+private sealed interface ChatItem {
+    val timestamp: Long
+    val isSuggestion: Boolean
+
+    data class Saved(val transaction: Transaction) : ChatItem {
+        override val timestamp = transaction.timestamp
+        override val isSuggestion = false
+    }
+
+    data class Suggested(val rule: RecurringTransaction) : ChatItem {
+        override val timestamp = rule.nextDueAt
+        override val isSuggestion = true
+    }
 }
 
 // A squiggle across the screen, then a month's money in (left, the deposit side) and money out
@@ -551,6 +610,130 @@ fun TransactionBubble(
         if (!isDeposit) TransactionAvatar(category)
     }
 }
+
+// A repeat that's coming up (or due) but not confirmed: laid out like a bubble on its side, with a
+// dashed outline and no fill so it reads as a suggestion. Tapping it opens Confirm / Stop.
+@Composable
+fun SuggestedBubble(
+    rule: RecurringTransaction,
+    category: Category?,
+    showTime: Boolean,
+    onClick: () -> Unit,
+    sheetTransition: Transition<TransactionSheetTarget?>? = null,
+) {
+    val view = LocalView.current
+    val isDeposit = rule.type == TransactionType.DEPOSIT
+    val shape =
+        if (isDeposit) {
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 24.dp, bottomStart = 6.dp)
+        } else {
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 6.dp, bottomStart = 24.dp)
+        }
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val mutedAmount = amountColor(isDeposit).copy(alpha = 0.7f)
+    val isInSheet =
+        sheetTransition != null &&
+            (sheetTransition.currentState?.ruleId == rule.id || sheetTransition.targetState?.ruleId == rule.id)
+    val title =
+        when {
+            category != null && !category.isCustom -> category.name
+            rule.note.isNotBlank() -> rule.note
+            else -> null
+        }
+
+    val bubble: @Composable (Modifier) -> Unit = { surfaceModifier ->
+        Column(
+            modifier =
+                surfaceModifier
+                    .clip(shape)
+                    .dashedOutline(shape, outlineColor)
+                    .clickable {
+                        HapticUtil.performUIHaptic(view)
+                        onClick()
+                    }.padding(horizontal = 18.dp, vertical = 12.dp),
+            horizontalAlignment = if (isDeposit) Alignment.Start else Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (title != null) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(rule.amountCents),
+                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded),
+                color = mutedAmount,
+                maxLines = 1,
+            )
+            Text(
+                text = stringResource(R.string.repeat_suggestion, stringResource(rule.frequency.labelRes())),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (isDeposit) 0.dp else BUBBLE_OPPOSITE_INSET,
+                    end = if (isDeposit) BUBBLE_OPPOSITE_INSET else 0.dp,
+                ),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, if (isDeposit) Alignment.Start else Alignment.End),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        if (isDeposit) Box(modifier = Modifier.alpha(0.6f)) { TransactionAvatar(category) }
+        if (!isDeposit && showTime) TransactionTime(rule.nextDueAt)
+
+        if (sheetTransition == null) {
+            bubble(Modifier.weight(1f, fill = false))
+        } else {
+            Box(modifier = Modifier.weight(1f, fill = false)) {
+                // Same hide-and-morph as a real bubble, keyed by the rule.
+                if (isInSheet) {
+                    CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides null) {
+                        bubble(Modifier.alpha(0f))
+                    }
+                }
+                sheetTransition.AnimatedVisibility(
+                    visible = { it?.ruleId != rule.id },
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                ) {
+                    CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
+                        bubble(Modifier.sheetSharedContainer(sheetRuleSurfaceKey(rule.id), shape))
+                    }
+                }
+            }
+        }
+
+        if (isDeposit && showTime) TransactionTime(rule.nextDueAt)
+        if (!isDeposit) Box(modifier = Modifier.alpha(0.6f)) { TransactionAvatar(category) }
+    }
+}
+
+// Dashed border following [shape], for things that aren't real yet.
+private fun Modifier.dashedOutline(
+    shape: Shape,
+    color: Color,
+): Modifier =
+    drawWithCache {
+        val stroke =
+            Stroke(
+                width = 1.5.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx())),
+            )
+        val outline = shape.createOutline(size, layoutDirection, this)
+        onDrawWithContent {
+            drawContent()
+            drawOutline(outline = outline, color = color, style = stroke)
+        }
+    }
 
 // Sits beside the bubble on the side away from the avatar, bottom-aligned like a chat timestamp.
 @Composable

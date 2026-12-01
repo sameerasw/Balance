@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.domain.model.RepeatFrequency
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
@@ -70,6 +72,8 @@ import com.sameerasw.balance.ui.components.MorphSource
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.TimePickerCard
 import com.sameerasw.balance.ui.components.TransactionTypeToggle
+import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenu
+import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenuItem
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
@@ -80,7 +84,15 @@ import com.sameerasw.balance.utils.rememberKeyboardVisible
 @Composable
 fun TransactionEditContent(
     // timestamp is null for a new transaction left on "now", so it is stamped at save time.
-    onSave: (type: TransactionType, amountCents: Long, note: String, categoryId: Long?, timestamp: Long?) -> Unit,
+    // repeat is only ever set for a new transaction; it turns the save into a repeating rule.
+    onSave: (
+        type: TransactionType,
+        amountCents: Long,
+        note: String,
+        categoryId: Long?,
+        timestamp: Long?,
+        repeat: RepeatFrequency?,
+    ) -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit = {},
     transaction: Transaction? = null,
     newTransactionType: TransactionType = TransactionType.WITHDRAWAL,
@@ -98,6 +110,8 @@ fun TransactionEditContent(
     var timestamp by remember { mutableStateOf(transaction?.timestamp) }
     // Which pill's picker is open; the pill morphs into it and back.
     var openPicker by remember { mutableStateOf<EditPicker?>(null) }
+    var repeat by remember { mutableStateOf<RepeatFrequency?>(null) }
+    var showRepeatMenu by remember { mutableStateOf(false) }
     val pickerTransition = updateTransition(openPicker, label = "edit_picker")
     val typeCategories = categories.filter { it.type == type }
     val selectedCategoryId = pickedCategoryId?.takeIf { id -> typeCategories.any { it.id == id } }
@@ -127,7 +141,7 @@ fun TransactionEditContent(
         if (canSave && amountCents != null) {
             HapticUtil.performVirtualKeyHaptic(view)
             focusManager.clearFocus()
-            onSave(type, amountCents, note.trim(), selectedCategoryId, timestamp)
+            onSave(type, amountCents, note.trim(), selectedCategoryId, timestamp, repeat.takeIf { transaction == null })
         }
     }
 
@@ -187,10 +201,12 @@ fun TransactionEditContent(
                 )
             }
 
-            // Date and time are separate pills since the date is what usually changes.
-            Row(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // Date and time are separate pills since the date is what usually changes. Wraps when the
+            // repeat pill makes the row too wide.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MorphSource(
                     transition = pickerTransition,
@@ -227,6 +243,31 @@ fun TransactionEditContent(
                             openPicker = EditPicker.TIME
                         },
                     )
+                }
+                // Repeating is set up when adding; an existing transaction is just one entry.
+                if (transaction == null) {
+                    Box {
+                        DateTimePill(
+                            iconRes = R.drawable.rounded_repeat_24,
+                            text = stringResource(repeat.labelRes()),
+                            onClick = {
+                                HapticUtil.performUIHaptic(view)
+                                focusManager.clearFocus()
+                                showRepeatMenu = true
+                            },
+                        )
+                        SegmentedDropdownMenu(
+                            expanded = showRepeatMenu,
+                            onDismissRequest = { showRepeatMenu = false },
+                        ) {
+                            (listOf<RepeatFrequency?>(null) + RepeatFrequency.entries).forEach { option ->
+                                SegmentedDropdownMenuItem(
+                                    text = { Text(stringResource(option.labelRes())) },
+                                    onClick = { repeat = option },
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -441,6 +482,15 @@ internal const val SHARED_BALANCE = "balance"
 internal const val SHARED_DATE = "date"
 internal const val SHARED_TIME = "time"
 internal const val SHARED_NOTE = "note"
+
+internal fun RepeatFrequency?.labelRes(): Int =
+    when (this) {
+        null -> R.string.repeat_never
+        RepeatFrequency.DAILY -> R.string.repeat_daily
+        RepeatFrequency.WEEKLY -> R.string.repeat_weekly
+        RepeatFrequency.MONTHLY -> R.string.repeat_monthly
+        RepeatFrequency.YEARLY -> R.string.repeat_yearly
+    }
 
 private enum class EditPicker(val sharedKey: String) {
     DATE("edit_picker_date"),

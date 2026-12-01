@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.domain.model.RecurringTransaction
+import com.sameerasw.balance.domain.model.RepeatFrequency
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
@@ -82,6 +84,8 @@ data class TransactionSheetTarget(
     val returnsToDetails: Boolean = false,
     // Which side a new transaction starts on, from the + or − button it was opened with.
     val newType: TransactionType = TransactionType.WITHDRAWAL,
+    // Set when showing a suggested repeat instead of a saved transaction.
+    val ruleId: Long? = null,
 )
 
 // The transaction sheet, drawn in the main window rather than as a dialog so it can share elements
@@ -92,14 +96,25 @@ data class TransactionSheetTarget(
 fun TransactionSheetHost(
     transition: Transition<TransactionSheetTarget?>,
     transactions: List<Transaction>,
+    recurringRules: List<RecurringTransaction>,
     categories: List<Category>,
     balanceCents: Long,
     balanceAfter: (Transaction) -> Long,
     onTargetChange: (TransactionSheetTarget?) -> Unit,
     onStartEditing: (Transaction) -> Unit,
     onStopEditing: () -> Unit,
+    onConfirmRule: (RecurringTransaction) -> Unit,
+    onStopRule: (Long) -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit,
-    onSave: (original: Transaction?, type: TransactionType, amountCents: Long, note: String, categoryId: Long?, timestamp: Long?) -> Unit,
+    onSave: (
+        original: Transaction?,
+        type: TransactionType,
+        amountCents: Long,
+        note: String,
+        categoryId: Long?,
+        timestamp: Long?,
+        repeat: RepeatFrequency?,
+    ) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusManager = LocalFocusManager.current
@@ -156,7 +171,7 @@ fun TransactionSheetHost(
             val shown = transition.targetState ?: transition.currentState ?: return@AnimatedVisibility
             CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
                 SheetSurface(
-                    surfaceKey = sheetSurfaceKey(shown.transactionId),
+                    surfaceKey = shown.ruleId?.let { sheetRuleSurfaceKey(it) } ?: sheetSurfaceKey(shown.transactionId),
                     maxHeight = maxSheetHeight,
                     isMorphing = transition.currentState != transition.targetState,
                     onDismiss = close,
@@ -174,12 +189,29 @@ fun TransactionSheetHost(
                                     },
                                 )
                         },
-                        contentKey = { it?.let { state -> "${state.transactionId}_${state.mode}" } },
+                        contentKey = { it?.let { state -> "${state.transactionId}_${state.ruleId}_${state.mode}" } },
                     ) { state ->
                         if (state == null) return@AnimatedContent
                         val transaction = state.transactionId?.let { id -> transactions.firstOrNull { it.id == id } }
+                        val rule = state.ruleId?.let { id -> recurringRules.firstOrNull { it.id == id } }
                         CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
-                            if (state.mode == TransactionSheetMode.DETAILS && transaction != null) {
+                            if (state.ruleId != null) {
+                                // Gone once stopped; the sheet is closing by then.
+                                if (rule != null) {
+                                    SuggestionDetailsContent(
+                                        rule = rule,
+                                        category = rule.categoryId?.let { id -> categories.firstOrNull { it.id == id } },
+                                        onConfirm = {
+                                            onConfirmRule(rule)
+                                            onTargetChange(null)
+                                        },
+                                        onStop = {
+                                            onStopRule(rule.id)
+                                            onTargetChange(null)
+                                        },
+                                    )
+                                }
+                            } else if (state.mode == TransactionSheetMode.DETAILS && transaction != null) {
                                 TransactionDetailsContent(
                                     transaction = transaction,
                                     category = transaction.categoryId?.let { id -> categories.firstOrNull { it.id == id } },
@@ -196,8 +228,8 @@ fun TransactionSheetHost(
                                     categories = categories,
                                     balanceCents = balanceCents,
                                     onDraftChange = onDraftChange,
-                                    onSave = { type, amountCents, note, categoryId, timestamp ->
-                                        onSave(transaction, type, amountCents, note, categoryId, timestamp)
+                                    onSave = { type, amountCents, note, categoryId, timestamp, repeat ->
+                                        onSave(transaction, type, amountCents, note, categoryId, timestamp, repeat)
                                         if (state.returnsToDetails) {
                                             backToDetails(state)
                                         } else {
