@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,6 +54,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -146,6 +148,7 @@ fun HomeScreen(
     monthSummaries: List<MonthSummary>,
     transactions: List<Transaction>,
     suggestions: List<RecurringTransaction>,
+    recurringRules: List<RecurringTransaction>,
     categories: List<Category>,
     showTime: Boolean,
     sheetTransition: Transition<TransactionSheetTarget?>?,
@@ -157,6 +160,7 @@ fun HomeScreen(
     val view = LocalView.current
     val headerState = rememberPullTitleHeaderState(fromBottom = true)
     val categoriesById = categories.associateBy { it.id }
+    val scheduledOccurrences = remember(recurringRules) { scheduledOccurrenceKeys(recurringRules) }
     val entries =
         remember(transactions, monthSummaries, suggestions) { buildChatEntries(transactions, monthSummaries, suggestions) }
     val listState = rememberLazyListState()
@@ -235,6 +239,7 @@ fun HomeScreen(
                                 transaction = entry.transaction,
                                 category = entry.transaction.categoryId?.let { categoriesById[it] },
                                 showTime = showTime,
+                                isScheduled = entry.transaction.occurrenceKey() in scheduledOccurrences,
                                 sheetTransition = sheetTransition,
                                 onClick = { onTransactionClick(entry.transaction) },
                                 onLongClick = { onTransactionLongClick(entry.transaction) },
@@ -479,6 +484,7 @@ fun TransactionBubble(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     sheetTransition: Transition<TransactionSheetTarget?>? = null,
+    isScheduled: Boolean = false,
 ) {
     val view = LocalView.current
     val editLabel = stringResource(R.string.action_edit)
@@ -545,13 +551,24 @@ fun TransactionBubble(
                     // Custom (nameless) types use the transaction's note as the title instead.
                     val usesNoteAsTitle = category?.isCustom == true
                     val title = if (usesNoteAsTitle) transaction.note else category?.name
-                    if (category != null && !title.isNullOrBlank()) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = readablePastel(category.pastelColor),
-                            maxLines = 1,
-                        )
+                    val hasTitle = category != null && !title.isNullOrBlank()
+                    if (hasTitle || isScheduled) {
+                        // The repeat icon sits on the title's free side, away from the aligned edge.
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (isScheduled && !isDeposit) ScheduledIcon()
+                            if (hasTitle) {
+                                Text(
+                                    text = title.orEmpty(),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = readablePastel(category!!.pastelColor),
+                                    maxLines = 1,
+                                )
+                            }
+                            if (isScheduled && isDeposit) ScheduledIcon()
+                        }
                     }
                     if (isInSheet) {
                         // Digits are shared with the sheet, so they travel into its amount.
@@ -734,6 +751,31 @@ private fun Modifier.dashedOutline(
             drawOutline(outline = outline, color = color, style = stroke)
         }
     }
+
+private data class OccurrenceKey(
+    val timestamp: Long,
+    val type: TransactionType,
+    val amountCents: Long,
+)
+
+private fun Transaction.occurrenceKey() = OccurrenceKey(timestamp, type, amountCents)
+
+// Transactions carry no link to their schedule, so one counts as scheduled when it sits exactly on a
+// confirmed occurrence of a rule with the same type and amount.
+private fun scheduledOccurrenceKeys(rules: List<RecurringTransaction>): Set<OccurrenceKey> =
+    rules.flatMapTo(HashSet()) { rule ->
+        (0 until rule.occurrencesCreated).map { OccurrenceKey(rule.occurrenceAt(it), rule.type, rule.amountCents) }
+    }
+
+@Composable
+private fun ScheduledIcon() {
+    Icon(
+        painter = painterResource(id = R.drawable.rounded_repeat_24),
+        contentDescription = stringResource(R.string.repeat_scheduled),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+    )
+}
 
 // Sits beside the bubble on the side away from the avatar, bottom-aligned like a chat timestamp.
 @Composable

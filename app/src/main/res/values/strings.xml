@@ -29,6 +29,7 @@
     <string name="repeat_suggestion">Repeats %1$s</string>
     <string name="action_confirm">Confirm</string>
     <string name="action_stop">Stop</string>
+    <string name="repeat_scheduled">Repeating</string>
     <string name="settings_section_repeating">Repeating</string>
     <string name="transaction_time_now">Now</string>
     <string name="action_edit">Edit</string>

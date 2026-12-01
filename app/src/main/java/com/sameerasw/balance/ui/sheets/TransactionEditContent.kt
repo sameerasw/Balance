@@ -84,7 +84,7 @@ import com.sameerasw.balance.utils.rememberKeyboardVisible
 @Composable
 fun TransactionEditContent(
     // timestamp is null for a new transaction left on "now", so it is stamped at save time.
-    // repeat is only ever set for a new transaction; it turns the save into a repeating rule.
+    // repeat turns the save into a repeating rule that starts from this transaction.
     onSave: (
         type: TransactionType,
         amountCents: Long,
@@ -141,7 +141,7 @@ fun TransactionEditContent(
         if (canSave && amountCents != null) {
             HapticUtil.performVirtualKeyHaptic(view)
             focusManager.clearFocus()
-            onSave(type, amountCents, note.trim(), selectedCategoryId, timestamp, repeat.takeIf { transaction == null })
+            onSave(type, amountCents, note.trim(), selectedCategoryId, timestamp, repeat)
         }
     }
 
@@ -244,28 +244,25 @@ fun TransactionEditContent(
                         },
                     )
                 }
-                // Repeating is set up when adding; an existing transaction is just one entry.
-                if (transaction == null) {
-                    Box {
-                        DateTimePill(
-                            iconRes = R.drawable.rounded_repeat_24,
-                            text = stringResource(repeat.labelRes()),
-                            onClick = {
-                                HapticUtil.performUIHaptic(view)
-                                focusManager.clearFocus()
-                                showRepeatMenu = true
-                            },
-                        )
-                        SegmentedDropdownMenu(
-                            expanded = showRepeatMenu,
-                            onDismissRequest = { showRepeatMenu = false },
-                        ) {
-                            (listOf<RepeatFrequency?>(null) + RepeatFrequency.entries).forEach { option ->
-                                SegmentedDropdownMenuItem(
-                                    text = { Text(stringResource(option.labelRes())) },
-                                    onClick = { repeat = option },
-                                )
-                            }
+                Box {
+                    DateTimePill(
+                        iconRes = R.drawable.rounded_repeat_24,
+                        text = stringResource(repeat.labelRes()),
+                        onClick = {
+                            HapticUtil.performUIHaptic(view)
+                            focusManager.clearFocus()
+                            showRepeatMenu = true
+                        },
+                    )
+                    SegmentedDropdownMenu(
+                        expanded = showRepeatMenu,
+                        onDismissRequest = { showRepeatMenu = false },
+                    ) {
+                        (listOf<RepeatFrequency?>(null) + RepeatFrequency.entries).forEach { option ->
+                            SegmentedDropdownMenuItem(
+                                text = { Text(stringResource(option.labelRes())) },
+                                onClick = { repeat = option },
+                            )
                         }
                     }
                 }

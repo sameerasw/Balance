@@ -163,6 +163,7 @@ class MainActivity : AppCompatActivity() {
                                 monthSummaries = monthSummaries,
                                 transactions = transactions,
                                 suggestions = suggestedOccurrences,
+                                recurringRules = recurringRules,
                                 categories = categories,
                                 showTime = isShowTimeEnabled,
                                 sheetTransition = sheetTransition,
@@ -222,7 +223,7 @@ class MainActivity : AppCompatActivity() {
                             onDraftChange = viewModel::updateDraft,
                             onSave = { original, type, amountCents, note, categoryId, timestamp, repeat ->
                                 if (original != null) {
-                                    viewModel.updateTransaction(original, type, amountCents, note, categoryId, timestamp)
+                                    viewModel.updateTransaction(original, type, amountCents, note, categoryId, timestamp, repeat)
                                 } else {
                                     viewModel.addTransaction(type, amountCents, note, categoryId, timestamp, repeat)
                                 }

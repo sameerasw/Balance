@@ -214,8 +214,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         note: String,
         categoryId: Long?,
         timestamp: Long?,
+        repeat: RepeatFrequency? = null,
     ) {
         isDraftCommitted = true
+        val at = timestamp ?: original.timestamp
         viewModelScope.launch {
             transactionRepository.updateTransaction(
                 original.copy(
@@ -223,9 +225,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     amountCents = amountCents,
                     note = note,
                     categoryId = categoryId,
-                    timestamp = timestamp ?: original.timestamp,
+                    timestamp = at,
                 ),
             )
+            // This transaction is the first occurrence; later ones show up as suggestions.
+            if (repeat != null) {
+                recurringRepository.addRule(
+                    RecurringTransaction(
+                        id = 0,
+                        type = type,
+                        amountCents = amountCents,
+                        note = note,
+                        categoryId = categoryId,
+                        frequency = repeat,
+                        startAt = at,
+                        occurrencesCreated = 1,
+                    ),
+                )
+            }
         }
     }
 
