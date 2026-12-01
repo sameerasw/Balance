@@ -2,11 +2,15 @@ package com.sameerasw.balance.ui.features
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -216,7 +220,12 @@ fun HomeScreen(
         ) {
             // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
             item(key = "header", contentType = "header") {
-                if (isSubscriptionsView) {
+                AnimatedContent(
+                    targetState = isSubscriptionsView,
+                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.92f)) },
+                    label = "header_mode",
+                ) { isSubscriptions ->
+                if (isSubscriptions) {
                     PullTitleHeader(
                         state = headerState,
                         caption = stringResource(R.string.menu_view_subscriptions),
@@ -232,10 +241,18 @@ fun HomeScreen(
                         modifier = Modifier.padding(top = BLOCK_GAP),
                     )
                 }
+                }
             }
             // Content types let the list recycle a bubble for a bubble, a chip for a chip, as it scrolls.
             items(entries.asReversed(), key = { it.key }, contentType = { it::class }) { entry ->
-                Box(modifier = Modifier.padding(top = entry.topGap)) {
+                // Switching between all transactions and subscriptions fades entries in and out and
+                // slides the ones in both views to their new places.
+                Box(
+                    modifier =
+                        Modifier
+                            .animateItem()
+                            .padding(top = entry.topGap),
+                ) {
                     when (entry) {
                         is ChatEntry.Empty ->
                             RoundedCardContainer {

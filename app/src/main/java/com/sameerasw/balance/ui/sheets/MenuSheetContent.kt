@@ -46,7 +46,6 @@ fun MenuSheetContent(
             MenuRow(
                 iconRes = R.drawable.rounded_history_24,
                 title = stringResource(R.string.menu_view_all),
-                description = stringResource(R.string.menu_view_all_desc),
                 isSelected = !isSubscriptionsView,
                 onClick = {
                     HapticUtil.performUIHaptic(view)
@@ -56,7 +55,6 @@ fun MenuSheetContent(
             MenuRow(
                 iconRes = R.drawable.rounded_repeat_24,
                 title = stringResource(R.string.menu_view_subscriptions),
-                description = stringResource(R.string.menu_view_subscriptions_desc),
                 isSelected = isSubscriptionsView,
                 onClick = {
                     HapticUtil.performUIHaptic(view)
@@ -68,7 +66,6 @@ fun MenuSheetContent(
             MenuRow(
                 iconRes = R.drawable.rounded_settings_24,
                 title = stringResource(R.string.settings_title),
-                description = null,
                 isSelected = false,
                 onClick = {
                     HapticUtil.performUIHaptic(view)
@@ -83,7 +80,6 @@ fun MenuSheetContent(
 private fun MenuRow(
     iconRes: Int,
     title: String,
-    description: String?,
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
@@ -99,15 +95,6 @@ private fun MenuRow(
             )
         },
         headlineContent = { Text(text = title, style = MaterialTheme.typography.bodyLarge, color = contentColor) },
-        supportingContent =
-            description?.let {
-                {
-                    Text(
-                        text = it,
-                        color = if (isSelected) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
         trailingContent =
             if (isSelected) {
                 {
