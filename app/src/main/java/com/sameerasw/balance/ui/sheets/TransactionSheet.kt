@@ -1,9 +1,11 @@
 package com.sameerasw.balance.ui.sheets
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.VisibilityThreshold
@@ -40,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +56,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -71,6 +75,7 @@ import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.FloatingSheetDefaults
 import com.sameerasw.balance.ui.components.floatingSheetPadding
 import com.sameerasw.balance.ui.components.rememberFloatingSheetShape
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -178,12 +183,39 @@ fun TransactionSheetHost(
         onTargetChange(current.copy(mode = TransactionSheetMode.DETAILS))
     }
 
-    BackHandler(enabled = target != null) {
+    val goBack = {
         if (target != null && target.mode == TransactionSheetMode.EDIT && target.returnsToDetails) {
             onStopEditing()
             backToDetails(target)
         } else {
             close()
+        }
+    }
+
+    // Predictive back: the sheet narrows and leans away from the swiped edge while the gesture is held.
+    // This changes its real bounds rather than just how it's drawn, so when the finger lifts the closing
+    // morph starts from exactly where the sheet is. Cancelling springs it back.
+    val backProgress = remember { Animatable(0f) }
+    var backFromLeftEdge by remember { mutableStateOf(true) }
+    val backScope = rememberCoroutineScope()
+    val isFullyClosed = transition.currentState == null && transition.targetState == null
+    LaunchedEffect(isFullyClosed) {
+        if (isFullyClosed) backProgress.snapTo(0f)
+    }
+    PredictiveBackHandler(enabled = target != null) { events ->
+        try {
+            events.collect { event ->
+                backFromLeftEdge = event.swipeEdge == BackEventCompat.EDGE_LEFT
+                backProgress.snapTo(event.progress)
+            }
+            val staysOpen = target?.mode == TransactionSheetMode.EDIT && target.returnsToDetails
+            goBack()
+            // A closing sheet keeps its shape for the morph and is reset once gone; one that stays open
+            // (edit back to details) eases back out.
+            if (staysOpen) backScope.launch { backProgress.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow)) }
+        } catch (e: CancellationException) {
+            backScope.launch { backProgress.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy)) }
+            throw e
         }
     }
 
@@ -226,6 +258,8 @@ fun TransactionSheetHost(
                     isMorphing = transition.currentState != transition.targetState,
                     onDismiss = close,
                     onHeightChange = onSheetHeightChange,
+                    backProgress = { backProgress.value },
+                    backFromLeftEdge = { backFromLeftEdge },
                 ) {
                     transition.AnimatedContent(
                         transitionSpec = {
@@ -360,6 +394,8 @@ private fun SheetSurface(
     isMorphing: Boolean,
     onDismiss: () -> Unit,
     onHeightChange: (Dp) -> Unit,
+    backProgress: () -> Float,
+    backFromLeftEdge: () -> Boolean,
     content: @Composable () -> Unit,
 ) {
     val canDrag by rememberUpdatedState(!isMorphing)
@@ -424,7 +460,21 @@ private fun SheetSurface(
         modifier =
             Modifier
                 .floatingSheetPadding()
-                .onSizeChanged { size -> onHeightChange(with(density) { size.height.toDp() } + FloatingSheetDefaults.Gap) }
+                .layout { measurable, constraints ->
+                    val progress = backProgress()
+                    val narrowPx = (constraints.maxWidth * BACK_WIDTH_DROP * progress).roundToInt()
+                    val placeable =
+                        measurable.measure(
+                            constraints.copy(
+                                minWidth = (constraints.minWidth - narrowPx).coerceAtLeast(0),
+                                maxWidth = constraints.maxWidth - narrowPx,
+                            ),
+                        )
+                    val leanPx = (if (backFromLeftEdge()) 1f else -1f) * BACK_LEAN.toPx() * progress
+                    layout(placeable.width + narrowPx, placeable.height) {
+                        placeable.place(x = narrowPx / 2 + leanPx.roundToInt(), y = 0)
+                    }
+                }.onSizeChanged { size -> onHeightChange(with(density) { size.height.toDp() } + FloatingSheetDefaults.Gap) }
                 .fillMaxWidth()
                 .offset { IntOffset(0, dragOffset.roundToInt()) }
                 .sheetSharedContainer(surfaceKey, shape)
@@ -464,4 +514,8 @@ private fun SheetSurface(
 }
 
 private val DISMISS_DISTANCE = 120.dp
+
+// How much a predictive back gesture narrows and shifts the sheet at full progress.
+private const val BACK_WIDTH_DROP = 0.1f
+private val BACK_LEAN = 16.dp
 private const val DISMISS_VELOCITY = 1800f
