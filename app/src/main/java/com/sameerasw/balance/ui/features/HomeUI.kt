@@ -10,6 +10,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -39,10 +42,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -59,6 +66,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
@@ -71,7 +80,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -185,6 +196,9 @@ fun HomeScreen(
     onSuggestionClick: (RecurringTransaction) -> Unit,
     onAvatarClick: (Transaction) -> Unit,
     isSubscriptionsView: Boolean,
+    // Null when not searching; otherwise the text typed so far (empty right after opening search).
+    searchQuery: String?,
+    onSearchQueryChange: (String) -> Unit,
     subscriptionFrequency: RepeatFrequency,
     onSubscriptionFrequencyChange: (RepeatFrequency) -> Unit,
     modifier: Modifier = Modifier,
@@ -194,8 +208,10 @@ fun HomeScreen(
     val categoriesById = categories.associateBy { it.id }
     val scheduledOccurrences = remember(recurringRules) { scheduledOccurrenceKeys(recurringRules) }
     val entries =
-        remember(transactions, monthSummaries, suggestions, recurringRules, isSubscriptionsView, subscriptionFrequency) {
-            if (isSubscriptionsView) {
+        remember(transactions, monthSummaries, suggestions, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, categories) {
+            if (searchQuery != null) {
+                buildSearchEntries(transactions, categories, searchQuery)
+            } else if (isSubscriptionsView) {
                 buildSubscriptionEntries(transactions, recurringRules, suggestions, subscriptionFrequency)
             } else {
                 buildChatEntries(transactions, monthSummaries, suggestions)
@@ -209,9 +225,21 @@ fun HomeScreen(
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     // The header's text is centered with empty space below it, so only part of the FAB's height
     // needs reserving for the balance to clear it.
+    val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // While searching, the search bar stays pinned at the bottom: just above the floating buttons, or
+    // just above the keyboard once it's open, following it as it slides.
+    val keyboardHeight = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    val searchBarBottom =
+        maxOf(
+            keyboardHeight + SEARCH_BAR_GAP,
+            navigationBarHeight + NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight + SEARCH_BAR_GAP,
+        )
     val bottomInset =
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-            NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight - HEADER_BOTTOM_OVERLAP
+        if (searchQuery != null) {
+            searchBarBottom + SEARCH_BAR_HEIGHT + SEARCH_BAR_GAP
+        } else {
+            navigationBarHeight + NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight - HEADER_BOTTOM_OVERLAP
+        }
 
     // Laid out like a chat: oldest at the top, newest just above the balance header at the bottom.
     // A reverse-layout LazyColumn rather than a reverse-scrolling Column: shared elements read the
@@ -229,12 +257,31 @@ fun HomeScreen(
         ) {
             // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
             item(key = "header", contentType = "header") {
+                val headerMode =
+                    when {
+                        searchQuery != null -> HeaderMode.SEARCH
+                        isSubscriptionsView -> HeaderMode.SUBSCRIPTIONS
+                        else -> HeaderMode.BALANCE
+                    }
                 AnimatedContent(
-                    targetState = isSubscriptionsView,
+                    targetState = headerMode,
                     transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.92f)) },
                     label = "header_mode",
-                ) { isSubscriptions ->
-                if (isSubscriptions) {
+                ) { mode ->
+                if (mode == HeaderMode.SEARCH) {
+                    val resultCount = entries.sumOf { entry -> if (entry is ChatEntry.Bubble) 1 else 0 }
+                    // The search bar itself is pinned below the list; the list's end just shows the count.
+                    Text(
+                        text = pluralStringResource(R.plurals.search_results, resultCount, resultCount),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = BLOCK_GAP),
+                    )
+                } else if (mode == HeaderMode.SUBSCRIPTIONS) {
                     PullTitleHeader(
                         state = headerState,
                         caption = stringResource(R.string.menu_view_subscriptions),
@@ -317,6 +364,18 @@ fun HomeScreen(
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = searchQuery != null,
+            enter = fadeIn() + slideInVertically { it / 2 },
+            exit = fadeOut() + slideOutVertically { it / 2 },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 16.dp, end = 16.dp, bottom = searchBarBottom),
+        ) {
+            SearchField(query = searchQuery.orEmpty(), onQueryChange = onSearchQueryChange)
         }
 
         MorphOverlay(
@@ -415,6 +474,8 @@ private fun buildChatEntries(
     transactions: List<Transaction>,
     monthSummaries: List<MonthSummary>,
     suggestions: List<RecurringTransaction>,
+    // Off for search results, where a running balance between months would mean nothing.
+    showEndBalances: Boolean = true,
 ): List<ChatEntry> {
     val zone = ZoneId.systemDefault()
     val entries = mutableListOf<ChatEntry>()
@@ -460,9 +521,98 @@ private fun buildChatEntries(
                 }
         }
         entries += ChatEntry.Totals(summary)
-        if (index < months.lastIndex) entries += ChatEntry.EndBalance(summary)
+        if (showEndBalances && index < months.lastIndex) entries += ChatEntry.EndBalance(summary)
     }
     return entries
+}
+
+private enum class HeaderMode { BALANCE, SUBSCRIPTIONS, SEARCH }
+
+private val SEARCH_BAR_GAP = 8.dp
+private val SEARCH_BAR_HEIGHT = 56.dp
+
+// Transactions whose note, type name, group or amount contains [query], laid out like the chat with
+// each month's totals counting only the matches. A blank query shows everything.
+private fun buildSearchEntries(
+    transactions: List<Transaction>,
+    categories: List<Category>,
+    query: String,
+): List<ChatEntry> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return buildChatEntries(transactions, monthSummariesOf(transactions), emptyList(), showEndBalances = false)
+    val categoriesById = categories.associateBy { it.id }
+    val matches =
+        transactions.filter { transaction ->
+            val category = transaction.categoryId?.let { categoriesById[it] }
+            transaction.note.contains(needle, ignoreCase = true) ||
+                category?.name?.contains(needle, ignoreCase = true) == true ||
+                category?.group?.name?.contains(needle, ignoreCase = true) == true ||
+                FormatUtil.formatAmount(transaction.amountCents).contains(needle) ||
+                FormatUtil.amountToInput(transaction.amountCents).contains(needle)
+        }
+    if (matches.isEmpty()) {
+        return listOf(ChatEntry.Empty(R.drawable.rounded_search_24, R.string.search_empty_title, R.string.search_empty_desc))
+    }
+    return buildChatEntries(matches, monthSummariesOf(matches), emptyList(), showEndBalances = false)
+}
+
+private fun monthSummariesOf(transactions: List<Transaction>): List<MonthSummary> {
+    val zone = ZoneId.systemDefault()
+    return transactions
+        .groupBy { YearMonth.from(Instant.ofEpochMilli(it.timestamp).atZone(zone)) }
+        .map { (month, monthTransactions) ->
+            MonthSummary(
+                month = month,
+                inCents = monthTransactions.filter { it.type == TransactionType.DEPOSIT }.sumOf { it.amountCents },
+                outCents = monthTransactions.filter { it.type == TransactionType.WITHDRAWAL }.sumOf { it.amountCents },
+                endBalanceCents = 0,
+            )
+        }
+}
+
+// The search box that takes the balance's place while searching; it focuses itself when it appears.
+@Composable
+private fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(SEARCH_BAR_HEIGHT)
+                .focusRequester(focusRequester),
+        placeholder = { Text(stringResource(R.string.search_hint)) },
+        leadingIcon = {
+            Icon(painter = painterResource(id = R.drawable.rounded_search_24), contentDescription = null)
+        },
+        trailingIcon =
+            if (query.isNotEmpty()) {
+                {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.rounded_close_24),
+                            contentDescription = stringResource(R.string.search_clear),
+                        )
+                    }
+                }
+            } else {
+                null
+            },
+        singleLine = true,
+        shape = MaterialTheme.shapes.extraLarge,
+        // Solid, since the chat scrolls underneath it.
+        colors =
+            OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+    )
 }
 
 // Only repeating transactions of [frequency]: saved occurrences and upcoming suggestions, in blocks

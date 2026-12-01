@@ -38,6 +38,11 @@
     <string name="action_delete">Delete</string>
     <string name="action_undo">Undo</string>
     <string name="menu_title">Menu</string>
+    <string name="menu_search">Search</string>
+    <string name="search_hint">Notes, types, groups or amounts</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_empty_title">No matches</string>
+    <string name="search_empty_desc">Try a different word or amount</string>
     <string name="menu_view_title">View</string>
     <string name="menu_view_all">All transactions</string>
     <string name="menu_view_subscriptions">Subscriptions</string>
@@ -137,5 +142,9 @@
     <plurals name="history_count">
         <item quantity="one">%d transaction</item>
         <item quantity="other">%d transactions</item>
+    </plurals>
+    <plurals name="search_results">
+        <item quantity="one">%d match</item>
+        <item quantity="other">%d matches</item>
     </plurals>
 </resources>

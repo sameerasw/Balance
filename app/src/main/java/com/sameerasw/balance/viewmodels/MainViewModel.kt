@@ -207,6 +207,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var isSubscriptionsView by mutableStateOf(false)
     var subscriptionFrequency by mutableStateOf(RepeatFrequency.MONTHLY)
 
+    // Null when not searching; the chat shows only matches while it's set.
+    var searchQuery by mutableStateOf<String?>(null)
+
     // The last deleted transaction, kept while its undo chip is showing.
     var recentlyDeleted by mutableStateOf<Transaction?>(null)
         private set

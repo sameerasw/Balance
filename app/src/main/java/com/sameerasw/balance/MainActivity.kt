@@ -171,6 +171,10 @@ class MainActivity : AppCompatActivity() {
                         BackHandler(enabled = viewModel.isSubscriptionsView && sheetTarget == null) {
                             viewModel.isSubscriptionsView = false
                         }
+                        // Registered after the one above, so back leaves search first.
+                        BackHandler(enabled = viewModel.searchQuery != null && sheetTarget == null) {
+                            viewModel.searchQuery = null
+                        }
 
                         // While a sheet is open the bottom blur grows past its top edge, so the gaps around
                         // the floating sheet show softened content rather than sharp text.
@@ -202,6 +206,8 @@ class MainActivity : AppCompatActivity() {
                                 onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS, it.type) },
                                 onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT, it.type) },
                                 isSubscriptionsView = viewModel.isSubscriptionsView,
+                                searchQuery = viewModel.searchQuery,
+                                onSearchQueryChange = { viewModel.searchQuery = it },
                                 subscriptionFrequency = viewModel.subscriptionFrequency,
                                 onSubscriptionFrequencyChange = { viewModel.subscriptionFrequency = it },
                                 onAvatarClick = { transaction ->
@@ -298,6 +304,7 @@ class MainActivity : AppCompatActivity() {
                             isSubscriptionsView = viewModel.isSubscriptionsView,
                             onSubscriptionsViewChange = { viewModel.isSubscriptionsView = it },
                             onOpenSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
+                            onOpenSearch = { viewModel.searchQuery = "" },
                             onDraftChange = viewModel::updateDraft,
                             onSave = { original, type, amountCents, note, categoryId, timestamp, repeat ->
                                 if (original != null) {

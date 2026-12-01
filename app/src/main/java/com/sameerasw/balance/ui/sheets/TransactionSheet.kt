@@ -151,6 +151,7 @@ fun TransactionSheetHost(
     isSubscriptionsView: Boolean,
     onSubscriptionsViewChange: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSearch: () -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit,
     onSave: (
         original: Transaction?,
@@ -298,6 +299,10 @@ fun TransactionSheetHost(
                                     onOpenSettings = {
                                         onTargetChange(null)
                                         onOpenSettings()
+                                    },
+                                    onOpenSearch = {
+                                        onTargetChange(null)
+                                        onOpenSearch()
                                     },
                                 )
                             } else if (state.ruleId != null) {
