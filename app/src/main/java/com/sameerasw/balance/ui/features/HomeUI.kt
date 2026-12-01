@@ -1377,17 +1377,17 @@ private fun rememberTouchDown(): TouchDown {
 
 private const val TOUCH_HOLD_MS = 1500L
 
-private data class OccurrenceKey(
+internal data class OccurrenceKey(
     val timestamp: Long,
     val type: TransactionType,
     val amountCents: Long,
 )
 
-private fun Transaction.occurrenceKey() = OccurrenceKey(timestamp, type, amountCents)
+internal fun Transaction.occurrenceKey() = OccurrenceKey(timestamp, type, amountCents)
 
 // Transactions carry no link to their schedule, so one counts as scheduled when it sits exactly on a
 // confirmed occurrence of a rule with the same type and amount.
-private fun scheduledOccurrenceKeys(rules: List<RecurringTransaction>): Set<OccurrenceKey> =
+internal fun scheduledOccurrenceKeys(rules: List<RecurringTransaction>): Set<OccurrenceKey> =
     rules.flatMapTo(HashSet()) { rule ->
         (0 until rule.occurrencesCreated).map { OccurrenceKey(rule.occurrenceAt(it), rule.type, rule.amountCents) }
     }

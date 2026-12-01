@@ -78,6 +78,8 @@ fun <T> MorphSource(
     sharedKey: String,
     shape: Shape,
     modifier: Modifier = Modifier,
+    // Which open states this source is hidden for; by default only its own [id].
+    isOpen: (T?) -> Boolean = { it == id },
     content: @Composable (Modifier) -> Unit,
 ) {
     // Clickable Material components pad themselves out to a 48dp touch target; the morph would
@@ -85,12 +87,12 @@ fun <T> MorphSource(
     // Turning that padding off here makes the measured bounds match what's drawn.
     Box(modifier = modifier) {
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
-            if (transition.currentState == id || transition.targetState == id) {
+            if (isOpen(transition.currentState) || isOpen(transition.targetState)) {
                 CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides null) {
                     content(Modifier.alpha(0f))
                 }
             }
-            transition.AnimatedVisibility(visible = { it != id }, enter = fadeIn(), exit = fadeOut()) {
+            transition.AnimatedVisibility(visible = { !isOpen(it) }, enter = fadeIn(), exit = fadeOut()) {
                 CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
                     content(Modifier.sheetSharedContainer(sharedKey, shape))
                 }

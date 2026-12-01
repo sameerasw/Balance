@@ -27,6 +27,7 @@ fun MenuSheetContent(
     onSubscriptionsViewChange: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenSummary: () -> Unit,
 ) {
     val view = LocalView.current
 
@@ -64,6 +65,15 @@ fun MenuSheetContent(
             )
         }
         RoundedCardContainer {
+            MenuRow(
+                iconRes = R.drawable.rounded_insights_24,
+                title = stringResource(R.string.menu_summary),
+                isSelected = false,
+                onClick = {
+                    HapticUtil.performUIHaptic(view)
+                    onOpenSummary()
+                },
+            )
             MenuRow(
                 iconRes = R.drawable.rounded_search_24,
                 title = stringResource(R.string.menu_search),

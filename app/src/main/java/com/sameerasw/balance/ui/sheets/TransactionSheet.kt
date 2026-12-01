@@ -84,6 +84,7 @@ enum class TransactionSheetMode {
     EDIT,
     MENU,
     HISTORY,
+    SUMMARY,
 }
 
 // What the sheet shows; null while it's closed. returnsToDetails is set when editing started from the
@@ -120,6 +121,13 @@ fun TransactionSheetTarget?.shows(transaction: Transaction): Boolean =
 
 // The menu opened from the middle floating button.
 val MenuSheetTarget = TransactionSheetTarget(transactionId = null, mode = TransactionSheetMode.MENU)
+
+// The summary opened from the menu. It takes over the menu's sheet, so it closes back into the same button.
+val SummarySheetTarget = TransactionSheetTarget(transactionId = null, mode = TransactionSheetMode.SUMMARY)
+
+// Whether the middle floating button is what this sheet grew out of.
+val TransactionSheetTarget?.opensFromMenuButton: Boolean
+    get() = this?.mode == TransactionSheetMode.MENU || this?.mode == TransactionSheetMode.SUMMARY
 
 // The transaction sheet, drawn in the main window rather than as a dialog so it can share elements
 // with Home: driven by the same transition as the bubbles, the tapped bubble (or the FAB, for a new
@@ -250,7 +258,7 @@ fun TransactionSheetHost(
                 SheetSurface(
                     surfaceKey =
                         when {
-                            shown.mode == TransactionSheetMode.MENU -> SHEET_MENU_SURFACE_KEY
+                            shown.opensFromMenuButton -> SHEET_MENU_SURFACE_KEY
                             shown.mode == TransactionSheetMode.HISTORY -> avatarSurfaceKey(shown.sourceTransactionId)
                             shown.ruleId != null -> sheetRuleSurfaceKey(shown.ruleId)
                             else -> sheetSurfaceKey(shown.transactionId)
@@ -304,6 +312,13 @@ fun TransactionSheetHost(
                                         onTargetChange(null)
                                         onOpenSearch()
                                     },
+                                    onOpenSummary = { onTargetChange(SummarySheetTarget) },
+                                )
+                            } else if (state.mode == TransactionSheetMode.SUMMARY) {
+                                SummaryContent(
+                                    transactions = transactions,
+                                    categories = categories,
+                                    recurringRules = recurringRules,
                                 )
                             } else if (state.ruleId != null) {
                                 // Gone once stopped; the sheet is closing by then.

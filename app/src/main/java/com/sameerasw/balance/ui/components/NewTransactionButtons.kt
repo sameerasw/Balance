@@ -22,6 +22,7 @@ import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.sheets.MenuSheetTarget
 import com.sameerasw.balance.ui.sheets.SHEET_MENU_SURFACE_KEY
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
+import com.sameerasw.balance.ui.sheets.opensFromMenuButton
 import com.sameerasw.balance.utils.HapticUtil
 
 // The floating button group: + on the left opens a new deposit, − on the right a new withdrawal
@@ -64,6 +65,7 @@ fun NewTransactionButtons(
             id = MenuSheetTarget,
             sharedKey = SHEET_MENU_SURFACE_KEY,
             shape = middleShape,
+            isOpen = { it.opensFromMenuButton },
         ) { morphModifier ->
             Button(
                 onClick = {

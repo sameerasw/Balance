@@ -39,6 +39,14 @@
     <string name="action_undo">Undo</string>
     <string name="menu_title">Menu</string>
     <string name="menu_search">Search</string>
+    <string name="menu_summary">Summary</string>
+    <string name="summary_spent">Spent</string>
+    <string name="summary_all">All</string>
+    <string name="summary_subscriptions">Subscriptions</string>
+    <string name="summary_ungrouped">Other</string>
+    <string name="summary_empty">Nothing spent this month</string>
+    <string name="summary_previous_month">Previous month</string>
+    <string name="summary_next_month">Next month</string>
     <string name="search_hint">Notes, types, groups or amounts</string>
     <string name="search_clear">Clear search</string>
     <string name="search_empty_title">No matches</string>
