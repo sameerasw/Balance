@@ -64,6 +64,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -152,6 +153,7 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 @Composable
@@ -239,6 +241,12 @@ fun HomeScreen(
             }
         }
     val listState = rememberLazyListState()
+    // A faint tick each time a row scrolls past.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .drop(1)
+            .collect { if (listState.isScrollInProgress) HapticUtil.performScrollTickHaptic(view) }
+    }
     val scope = rememberCoroutineScope()
     // The tapped chip's day while the jump-to-date picker is open; the chip morphs into the picker.
     var jumpFrom by remember { mutableStateOf<LocalDate?>(null) }

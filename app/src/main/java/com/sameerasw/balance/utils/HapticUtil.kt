@@ -23,6 +23,18 @@ object HapticUtil {
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 
+    // The faint tick for things passing by while scrolling, like a list's rows.
+    fun performScrollTickHaptic(view: View) {
+        if (!isAppHapticsEnabled.value) return
+        val constant =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+            } else {
+                HapticFeedbackConstants.CLOCK_TICK
+            }
+        view.performHapticFeedback(constant)
+    }
+
     fun performVirtualKeyHaptic(view: View) {
         if (!isAppHapticsEnabled.value) return
         view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
