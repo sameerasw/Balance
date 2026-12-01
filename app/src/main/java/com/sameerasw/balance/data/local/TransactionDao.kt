@@ -17,6 +17,9 @@ interface TransactionDao {
     @Update
     suspend fun update(transaction: TransactionEntity)
 
+    @Query("SELECT COALESCE(SUM(CASE WHEN type = 'DEPOSIT' THEN amount_cents ELSE -amount_cents END), 0) FROM transactions")
+    suspend fun balanceCents(): Long
+
     @Query("SELECT MAX(timestamp) FROM transactions")
     suspend fun latestTimestamp(): Long?
 

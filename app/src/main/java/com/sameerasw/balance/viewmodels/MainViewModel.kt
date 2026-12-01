@@ -8,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sameerasw.balance.R
@@ -24,6 +25,7 @@ import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.utils.CategoryImageStore
 import com.sameerasw.balance.utils.HapticUtil
+import com.sameerasw.balance.widget.BalanceWidget
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -122,6 +124,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             transactionRepository.observeTransactions().collect {
                 transactions.value = it
+                // Keeps the home screen widget's balance in step with every change.
+                launch { BalanceWidget().updateAll(getApplication()) }
                 if (isDraftCommitted) {
                     draft.value = null
                     editingTransaction.value = null

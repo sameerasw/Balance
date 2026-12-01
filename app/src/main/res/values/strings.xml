@@ -176,4 +176,5 @@
     <string name="reminder_missed_text">Catch up now, before you forget where the money went.</string>
     <string name="setting_reminder_title">Daily reminder</string>
     <string name="developer_test_notification">Send test notification</string>
+    <string name="widget_description">Your balance, with quick add</string>
 </resources>

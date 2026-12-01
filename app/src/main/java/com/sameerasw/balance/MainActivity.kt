@@ -72,10 +72,26 @@ import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
 import com.sameerasw.balance.ui.theme.BalanceTheme
 import com.sameerasw.balance.utils.setupEdgeToEdge
 import com.sameerasw.balance.viewmodels.MainViewModel
+import com.sameerasw.balance.widget.BalanceWidget
 import kotlinx.coroutines.delay
 
 class MainActivity : AppCompatActivity() {
+    // Set when the widget's + or − opened the app; the new-transaction sheet opens on that side.
+    private val widgetNewType = mutableStateOf<TransactionType?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readWidgetIntent(intent)
+    }
+
+    private fun readWidgetIntent(intent: Intent?) {
+        val type = intent?.getStringExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE) ?: return
+        intent.removeExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE)
+        widgetNewType.value = TransactionType.entries.firstOrNull { it.name == type }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null) readWidgetIntent(intent)
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         // Re-arms the reminder in case its alarm was dropped (force stop, cleared data).
@@ -143,6 +159,14 @@ class MainActivity : AppCompatActivity() {
                         if (transaction != null && mode == TransactionSheetMode.EDIT) viewModel.startEditing(transaction)
                         sheetTarget = TransactionSheetTarget(transaction?.id, mode, newType = newType)
                     }
+                }
+            }
+            val pendingWidgetType = widgetNewType.value
+            LaunchedEffect(pendingWidgetType) {
+                if (pendingWidgetType != null) {
+                    widgetNewType.value = null
+                    sheetTarget = null
+                    openSheet(null, TransactionSheetMode.EDIT, pendingWidgetType)
                 }
             }
             LaunchedEffect(isSheetMorphing, sheetTarget) {
