@@ -3,6 +3,7 @@ package com.sameerasw.balance
 import android.app.Application
 import android.content.Context
 import com.sameerasw.balance.data.repository.SettingsRepository
+import com.sameerasw.balance.utils.AppLock
 import com.sameerasw.balance.utils.HapticUtil
 
 class BalanceApp : Application() {
@@ -15,5 +16,6 @@ class BalanceApp : Application() {
         super.onCreate()
         context = applicationContext
         HapticUtil.isAppHapticsEnabled.value = SettingsRepository(this).isHapticsEnabled()
+        AppLock.init(this)
     }
 }

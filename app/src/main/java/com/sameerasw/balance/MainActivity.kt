@@ -55,6 +55,7 @@ import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.reminders.DailyReminder
 import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
+import com.sameerasw.balance.ui.components.LockScreen
 import com.sameerasw.balance.ui.components.NewTransactionButtons
 import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
 import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
@@ -70,6 +71,7 @@ import com.sameerasw.balance.ui.sheets.categoryHistoryTarget
 import com.sameerasw.balance.ui.sheets.sheetSharedContainer
 import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
 import com.sameerasw.balance.ui.theme.BalanceTheme
+import com.sameerasw.balance.utils.AppLock
 import com.sameerasw.balance.utils.setupEdgeToEdge
 import com.sameerasw.balance.viewmodels.MainViewModel
 import com.sameerasw.balance.widget.BalanceWidget
@@ -342,6 +344,13 @@ class MainActivity : AppCompatActivity() {
                             },
                         )
                     }
+                }
+
+                // Covers everything while locked, and asks to unlock as soon as it shows.
+                val isLocked by AppLock.isLocked
+                if (isLocked) {
+                    LaunchedEffect(Unit) { AppLock.unlock(this@MainActivity) }
+                    LockScreen(onUnlock = { AppLock.unlock(this@MainActivity) })
                 }
             }
         }

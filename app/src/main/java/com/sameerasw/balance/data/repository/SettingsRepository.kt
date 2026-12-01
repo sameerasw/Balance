@@ -45,6 +45,12 @@ class SettingsRepository(context: Context) {
         prefs.edit { putInt(KEY_REMINDER_MINUTES, minutes) }
     }
 
+    fun isAppLockEnabled(): Boolean = prefs.getBoolean(KEY_APP_LOCK, false)
+
+    fun setAppLockEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_APP_LOCK, enabled) }
+    }
+
     fun isDeveloperModeEnabled(): Boolean = prefs.getBoolean(KEY_DEVELOPER_MODE_ENABLED, false)
 
     fun setDeveloperModeEnabled(enabled: Boolean) {
@@ -59,6 +65,7 @@ class SettingsRepository(context: Context) {
         const val KEY_DEVELOPER_MODE_ENABLED = "developer_mode_enabled"
         const val KEY_SHOW_TIME = "show_time"
         const val KEY_REMINDER_ENABLED = "reminder_enabled"
+        const val KEY_APP_LOCK = "app_lock"
         const val KEY_REMINDER_MINUTES = "reminder_minutes"
     }
 }

@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import com.sameerasw.balance.R
 import com.sameerasw.balance.data.backup.BackupManager
 import com.sameerasw.balance.data.repository.SettingsRepository
@@ -50,6 +51,7 @@ import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.core.sheets.HelpBottomSheet
 import com.sameerasw.balance.ui.sheets.CategorySheet
+import com.sameerasw.balance.utils.AppLock
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.viewmodels.MainViewModel
 import java.time.Instant
@@ -82,6 +84,7 @@ fun SettingsScreen(
     var isReminderEnabled by remember { mutableStateOf(settings.isReminderEnabled()) }
     var reminderMinutes by remember { mutableIntStateOf(settings.reminderMinutes()) }
     var showReminderTime by remember { mutableStateOf(false) }
+    var isAppLockEnabled by remember { mutableStateOf(settings.isAppLockEnabled()) }
     val setReminderEnabled: (Boolean) -> Unit = { enabled ->
         settings.setReminderEnabled(enabled)
         isReminderEnabled = enabled
@@ -211,6 +214,19 @@ fun SettingsScreen(
                     },
                     // Tapping the row (not the switch) picks the time.
                     onClick = { showReminderTime = true },
+                )
+                IconToggleItem(
+                    iconRes = R.drawable.rounded_lock_24,
+                    title = stringResource(R.string.app_lock_title),
+                    isChecked = isAppLockEnabled,
+                    onCheckedChange = { enabled ->
+                        // Turning it on or off needs an unlock, so someone else can't just switch it off.
+                        val activity = context as? FragmentActivity ?: return@IconToggleItem
+                        AppLock.authenticate(activity) {
+                            settings.setAppLockEnabled(enabled)
+                            isAppLockEnabled = enabled
+                        }
+                    },
                 )
                 IconToggleItem(
                     iconRes = R.drawable.rounded_vibration_24,
