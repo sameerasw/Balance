@@ -17,6 +17,9 @@ interface TransactionDao {
     @Update
     suspend fun update(transaction: TransactionEntity)
 
+    @Query("SELECT MAX(timestamp) FROM transactions")
+    suspend fun latestTimestamp(): Long?
+
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

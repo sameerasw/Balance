@@ -32,6 +32,19 @@ class SettingsRepository(context: Context) {
         prefs.edit { putBoolean(KEY_SHOW_TIME, enabled) }
     }
 
+    fun isReminderEnabled(): Boolean = prefs.getBoolean(KEY_REMINDER_ENABLED, false)
+
+    fun setReminderEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_REMINDER_ENABLED, enabled) }
+    }
+
+    // Minutes after midnight; 8 PM by default, when the day's spending is usually done.
+    fun reminderMinutes(): Int = prefs.getInt(KEY_REMINDER_MINUTES, 20 * 60)
+
+    fun setReminderMinutes(minutes: Int) {
+        prefs.edit { putInt(KEY_REMINDER_MINUTES, minutes) }
+    }
+
     fun isDeveloperModeEnabled(): Boolean = prefs.getBoolean(KEY_DEVELOPER_MODE_ENABLED, false)
 
     fun setDeveloperModeEnabled(enabled: Boolean) {
@@ -45,5 +58,7 @@ class SettingsRepository(context: Context) {
         const val KEY_HAPTICS_ENABLED = "haptics_enabled"
         const val KEY_DEVELOPER_MODE_ENABLED = "developer_mode_enabled"
         const val KEY_SHOW_TIME = "show_time"
+        const val KEY_REMINDER_ENABLED = "reminder_enabled"
+        const val KEY_REMINDER_MINUTES = "reminder_minutes"
     }
 }

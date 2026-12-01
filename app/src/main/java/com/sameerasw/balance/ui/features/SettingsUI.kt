@@ -1,5 +1,7 @@
 package com.sameerasw.balance.ui.features
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,6 +23,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,21 +33,30 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import com.sameerasw.balance.R
 import com.sameerasw.balance.data.backup.BackupManager
+import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.reminders.DailyReminder
 import com.sameerasw.balance.ui.components.MadebySameeraswCard
 import com.sameerasw.balance.ui.components.PullTitleHeader
+import com.sameerasw.balance.ui.components.TimePickerCard
 import com.sameerasw.balance.ui.components.dialogs.AboutSection
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.core.sheets.HelpBottomSheet
 import com.sameerasw.balance.ui.sheets.CategorySheet
+import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.viewmodels.MainViewModel
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Composable
@@ -66,6 +78,19 @@ fun SettingsScreen(
     val recurringRules = allRecurringRules.filterNot { it.isStopped }
     var categorySheet by remember { mutableStateOf<CategorySheetTarget?>(null) }
     val scope = rememberCoroutineScope()
+    val settings = remember { SettingsRepository(context) }
+    var isReminderEnabled by remember { mutableStateOf(settings.isReminderEnabled()) }
+    var reminderMinutes by remember { mutableIntStateOf(settings.reminderMinutes()) }
+    var showReminderTime by remember { mutableStateOf(false) }
+    val setReminderEnabled: (Boolean) -> Unit = { enabled ->
+        settings.setReminderEnabled(enabled)
+        isReminderEnabled = enabled
+        DailyReminder.schedule(context)
+    }
+    val notificationPermission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) setReminderEnabled(true)
+        }
     var pendingRestore by remember { mutableStateOf<Uri?>(null) }
     val backupResult: (Result<BackupManager.Counts>, Int) -> Unit = { result, successRes ->
         val message =
@@ -163,10 +188,33 @@ fun SettingsScreen(
             SectionLabel(stringResource(R.string.settings_section_general))
 
             RoundedCardContainer {
+                val reminderTime =
+                    FormatUtil.formatTime(
+                        context,
+                        LocalDate.now().atTime(reminderMinutes / 60, reminderMinutes % 60)
+                            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                    )
+                IconToggleItem(
+                    iconRes = R.drawable.rounded_notifications_24,
+                    title = stringResource(R.string.setting_reminder_title),
+                    description = reminderTime,
+                    isChecked = isReminderEnabled,
+                    onCheckedChange = { enabled ->
+                        val granted =
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                                PackageManager.PERMISSION_GRANTED
+                        if (enabled && !granted) {
+                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            setReminderEnabled(enabled)
+                        }
+                    },
+                    // Tapping the row (not the switch) picks the time.
+                    onClick = { showReminderTime = true },
+                )
                 IconToggleItem(
                     iconRes = R.drawable.rounded_vibration_24,
                     title = stringResource(R.string.setting_haptics_title),
-                    description = stringResource(R.string.setting_haptics_desc),
                     isChecked = isHapticsEnabled,
                     onCheckedChange = { viewModel.setHapticsEnabled(context, it) },
                 )
@@ -178,21 +226,18 @@ fun SettingsScreen(
                 IconToggleItem(
                     iconRes = R.drawable.rounded_palette_24,
                     title = stringResource(R.string.setting_pitch_black_theme_title),
-                    description = stringResource(R.string.setting_pitch_black_theme_desc),
                     isChecked = isPitchBlackThemeEnabled,
                     onCheckedChange = { viewModel.setPitchBlackTheme(context, it) },
                 )
                 IconToggleItem(
                     iconRes = R.drawable.rounded_blur_on_24,
                     title = stringResource(R.string.label_use_blur),
-                    description = stringResource(R.string.desc_use_blur),
                     isChecked = isBlurEnabled,
                     onCheckedChange = { viewModel.setBlurEnabled(context, it) },
                 )
                 IconToggleItem(
                     iconRes = R.drawable.rounded_schedule_24,
                     title = stringResource(R.string.setting_show_time_title),
-                    description = stringResource(R.string.setting_show_time_desc),
                     isChecked = isShowTimeEnabled,
                     onCheckedChange = { viewModel.setShowTimeEnabled(context, it) },
                 )
@@ -214,9 +259,19 @@ fun SettingsScreen(
 
                 RoundedCardContainer {
                     IconToggleItem(
-                        iconRes = R.drawable.rounded_info_24,
-                        title = stringResource(R.string.developer_options_empty_shrug),
+                        iconRes = R.drawable.rounded_notifications_24,
+                        title = stringResource(R.string.developer_test_notification),
                         showToggle = false,
+                        onClick = {
+                            val granted =
+                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                                    PackageManager.PERMISSION_GRANTED
+                            if (granted) {
+                                scope.launch(Dispatchers.IO) { DailyReminder.notify(context, force = true) }
+                            } else {
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        },
                     )
                 }
             }
@@ -246,6 +301,24 @@ fun SettingsScreen(
 
     if (showHelpSheet) {
         HelpBottomSheet(onDismissRequest = { showHelpSheet = false })
+    }
+
+    if (showReminderTime) {
+        Dialog(onDismissRequest = { showReminderTime = false }) {
+            TimePickerCard(
+                initialMillis =
+                    LocalDate.now().atTime(reminderMinutes / 60, reminderMinutes % 60)
+                        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                onConfirm = { picked ->
+                    val time = Instant.ofEpochMilli(picked).atZone(ZoneId.systemDefault())
+                    reminderMinutes = time.hour * 60 + time.minute
+                    settings.setReminderMinutes(reminderMinutes)
+                    DailyReminder.schedule(context)
+                    showReminderTime = false
+                },
+                onDismiss = { showReminderTime = false },
+            )
+        }
     }
 
     pendingRestore?.let { uri ->

@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.reminders.DailyReminder
 import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
 import com.sameerasw.balance.ui.components.NewTransactionButtons
@@ -77,6 +78,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Re-arms the reminder in case its alarm was dropped (force stop, cleared data).
+        DailyReminder.schedule(this)
         setupEdgeToEdge()
 
         splashScreen.setOnExitAnimationListener { provider ->

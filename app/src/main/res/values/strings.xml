@@ -164,4 +164,16 @@
     <string name="backup_done">Backed up %1$d transactions and %2$d types</string>
     <string name="backup_restored">Restored %1$d transactions and %2$d types</string>
     <string name="backup_failed">Couldn\'t read or write that file</string>
+    <string name="reminder_channel">Daily reminder</string>
+    <string name="reminder_first_title">Start your log</string>
+    <string name="reminder_first_text">Add today\'s first transaction to get your balance going.</string>
+    <string name="reminder_today_title">Anything spent today?</string>
+    <string name="reminder_today_text">Take a moment to log today\'s transactions.</string>
+    <plurals name="reminder_missed_title">
+        <item quantity="one">Nothing logged for %d day</item>
+        <item quantity="other">Nothing logged for %d days</item>
+    </plurals>
+    <string name="reminder_missed_text">Catch up now, before you forget where the money went.</string>
+    <string name="setting_reminder_title">Daily reminder</string>
+    <string name="developer_test_notification">Send test notification</string>
 </resources>
