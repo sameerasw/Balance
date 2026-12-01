@@ -4,7 +4,9 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,8 +41,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +67,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -86,6 +94,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -99,6 +108,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
@@ -152,6 +162,7 @@ import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -395,6 +406,16 @@ fun HomeScreen(
             }
         }
 
+        EdgeScroller(
+            entries = entries,
+            listState = listState,
+            modifier =
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .padding(top = topInset, bottom = bottomInset),
+        )
+
         AnimatedVisibility(
             visible = searchQuery != null,
             enter = fadeIn() + slideInVertically { it / 2 },
@@ -448,6 +469,127 @@ fun HomeScreen(
         }
     }
 }
+
+// A fast scroller along the right edge, like a launcher's app list: long-press the edge and slide up or
+// down to move through the whole history, with a chip beside the finger showing the date there.
+@Composable
+private fun EdgeScroller(
+    entries: List<ChatEntry>,
+    listState: LazyListState,
+    modifier: Modifier = Modifier,
+) {
+    val view = LocalView.current
+    // The timestamp of the day each entry falls in: the nearest date chip at or above it.
+    val dayAt =
+        remember(entries) {
+            var last: Long? = null
+            entries.map { entry ->
+                if (entry is ChatEntry.Day) last = entry.timestamp
+                last
+            }
+        }
+    var trackHeight by remember { mutableIntStateOf(0) }
+    var dragY by remember { mutableStateOf<Float?>(null) }
+    var shownDay by remember { mutableStateOf<Long?>(null) }
+
+    // Sliding moves the chat by pixels in step with the finger: the whole track spans the whole
+    // history (estimated from the rows on screen), so one slide end to end covers everything. Moving by
+    // raw deltas is as cheap as a normal scroll, with no re-layout jumps.
+    fun estimatedContentHeight(): Float {
+        val visible = listState.layoutInfo.visibleItemsInfo
+        if (visible.isEmpty()) return 0f
+        return visible.map { it.size }.average().toFloat() * listState.layoutInfo.totalItemsCount
+    }
+
+    // The day at the bottom of the screen, where the chat moves to as you slide. Entry i sits at lazy
+    // index size - i, below the header at index 0.
+    fun updateShownDay() {
+        val entryIndex = (entries.size - listState.firstVisibleItemIndex).coerceIn(0, entries.lastIndex)
+        val day = dayAt.getOrNull(entryIndex)
+        if (day != null && day != shownDay) {
+            shownDay = day
+            HapticUtil.performScrollTickHaptic(view)
+        }
+    }
+
+    val slide: (Float) -> Unit = { dy ->
+        if (trackHeight > 0) {
+            // Reverse layout: sliding down heads to newer entries, which is scrolling backwards.
+            listState.dispatchRawDelta(-dy / trackHeight * estimatedContentHeight())
+            updateShownDay()
+        }
+    }
+
+    Box(
+        modifier =
+            modifier
+                .width(EDGE_SCROLLER_WIDTH)
+                .onSizeChanged { trackHeight = it.height }
+                .pointerInput(entries) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { offset ->
+                            HapticUtil.performUIHaptic(view)
+                            dragY = offset.y
+                            shownDay = null
+                            updateShownDay()
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            dragY = change.position.y
+                            slide(dragAmount.y)
+                        },
+                        onDragEnd = {
+                            dragY = null
+                            shownDay = null
+                        },
+                        onDragCancel = {
+                            dragY = null
+                            shownDay = null
+                        },
+                    )
+                },
+    ) {
+        val y = dragY
+        AnimatedVisibility(
+            visible = y != null,
+            enter = fadeIn() + scaleIn(initialScale = 0.8f),
+            exit = fadeOut() + scaleOut(targetScale = 0.8f),
+            modifier =
+                Modifier
+                    .wrapContentSize(unbounded = true, align = Alignment.TopEnd)
+                    .offset { IntOffset(0, ((y ?: 0f) - EDGE_CHIP_HEIGHT.toPx() / 2).roundToInt()) },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                shownDay?.let { day ->
+                    Surface(
+                        shape = MaterialTheme.shapes.extraLarge,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.height(EDGE_CHIP_HEIGHT),
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 16.dp)) {
+                            Text(text = FormatUtil.formatDate(day), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                // The thumb under the finger.
+                Box(
+                    modifier =
+                        Modifier
+                            .size(width = 6.dp, height = 40.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape),
+                )
+            }
+        }
+    }
+}
+
+private val EDGE_SCROLLER_WIDTH = 16.dp
+private val EDGE_CHIP_HEIGHT = 40.dp
 
 // Lazy-list index of the date chip for [target], or the nearest day that has transactions. The list
 // is reverse-laid-out with the header first, so entry i sits at entries.size - i.
