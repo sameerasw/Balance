@@ -461,20 +461,24 @@ fun SharedAmount(
     digitsColor: Color,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded),
+    // Off, it lays out exactly the same but shares nothing, so turning sharing on or off never moves a pixel.
+    isShared: Boolean = true,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         RollingText(
             text = sign,
             style = style,
             color = signColor,
-            slotModifier = { Modifier.sheetSharedText("amount_sign_$keyPrefix") },
+            slotModifier = { if (isShared) Modifier.sheetSharedText("amount_sign_$keyPrefix") else Modifier },
         )
         RollingText(
             text = digits,
             style = style,
             color = digitsColor,
             anchorEnd = false,
-            slotModifier = { slotKey -> Modifier.sheetSharedText("amount_char_${keyPrefix}_$slotKey") },
+            slotModifier = { slotKey ->
+                if (isShared) Modifier.sheetSharedText("amount_char_${keyPrefix}_$slotKey") else Modifier
+            },
         )
     }
 }

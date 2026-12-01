@@ -707,8 +707,8 @@ fun TransactionBubble(
         val isInSheet =
             sheetTransition != null &&
                 (sheetTransition.currentState.shows(transaction) || sheetTransition.targetState.shows(transaction))
-        // Only the bubble morphing into or out of the sheet needs per-digit shared text; every other
-        // bubble draws its amount as one plain Text, which is far cheaper while scrolling.
+        // Only the bubble morphing into or out of the sheet shares its digits; every other bubble skips
+        // the shared-element bookkeeping, which keeps scrolling cheap.
         val touch = rememberTouchDown()
         // A type's history rows don't share digits, so only this transaction's own sheet needs them.
         val isOwnSheet =
@@ -768,24 +768,17 @@ fun TransactionBubble(
                             if (isScheduled && isDeposit) ScheduledIcon()
                         }
                     }
-                    if (usesSharedAmount) {
-                        // Digits are shared with the sheet, so they travel into its amount.
-                        SharedAmount(
-                            keyPrefix = sharedKeyPrefix(transaction.id),
-                            sign = if (isDeposit) "+" else "−",
-                            digits = FormatUtil.formatAmount(transaction.amountCents),
-                            signColor = amountColor,
-                            digitsColor = amountColor,
-                            style = amountStyle,
-                        )
-                    } else {
-                        Text(
-                            text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(transaction.amountCents),
-                            style = amountStyle,
-                            color = amountColor,
-                            maxLines = 1,
-                        )
-                    }
+                    // Always the per-digit layout, so the amount never shifts when sharing switches on or off
+                    // around a morph; only the shared modifiers come and go.
+                    SharedAmount(
+                        keyPrefix = sharedKeyPrefix(transaction.id),
+                        sign = if (isDeposit) "+" else "−",
+                        digits = FormatUtil.formatAmount(transaction.amountCents),
+                        signColor = amountColor,
+                        digitsColor = amountColor,
+                        style = amountStyle,
+                        isShared = usesSharedAmount,
+                    )
                     if (transaction.note.isNotBlank() && !usesNoteAsTitle) {
                         Text(
                             text = transaction.note,
@@ -885,24 +878,17 @@ fun SuggestedBubble(
                 )
             }
             val amountStyle = MaterialTheme.typography.headlineSmall.copy(fontFamily = GoogleSansFlexRounded)
-            if (usesSharedAmount) {
-                // Digits travel into the suggestion's details, like a saved bubble's do.
-                SharedAmount(
-                    keyPrefix = ruleKeyPrefix(rule.id),
-                    sign = if (isDeposit) "+" else "−",
-                    digits = FormatUtil.formatAmount(rule.amountCents),
-                    signColor = mutedAmount,
-                    digitsColor = mutedAmount,
-                    style = amountStyle,
-                )
-            } else {
-                Text(
-                    text = (if (isDeposit) "+" else "−") + FormatUtil.formatAmount(rule.amountCents),
-                    style = amountStyle,
-                    color = mutedAmount,
-                    maxLines = 1,
-                )
-            }
+            // Always the per-digit layout, so the amount never shifts when sharing switches on or off
+            // around a morph; only the shared modifiers come and go.
+            SharedAmount(
+                keyPrefix = ruleKeyPrefix(rule.id),
+                sign = if (isDeposit) "+" else "−",
+                digits = FormatUtil.formatAmount(rule.amountCents),
+                signColor = mutedAmount,
+                digitsColor = mutedAmount,
+                style = amountStyle,
+                isShared = usesSharedAmount,
+            )
             Text(
                 text = stringResource(R.string.repeat_suggestion, stringResource(rule.frequency.labelRes())),
                 style = MaterialTheme.typography.labelSmall,
