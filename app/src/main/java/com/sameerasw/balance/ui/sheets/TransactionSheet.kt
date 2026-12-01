@@ -74,6 +74,7 @@ import kotlinx.coroutines.launch
 enum class TransactionSheetMode {
     DETAILS,
     EDIT,
+    MENU,
 }
 
 // What the sheet shows; null while it's closed. returnsToDetails is set when editing started from the
@@ -87,6 +88,9 @@ data class TransactionSheetTarget(
     // Set when showing a suggested repeat instead of a saved transaction.
     val ruleId: Long? = null,
 )
+
+// The menu opened from the middle floating button.
+val MenuSheetTarget = TransactionSheetTarget(transactionId = null, mode = TransactionSheetMode.MENU)
 
 // The transaction sheet, drawn in the main window rather than as a dialog so it can share elements
 // with Home: driven by the same transition as the bubbles, the tapped bubble (or the FAB, for a new
@@ -106,6 +110,9 @@ fun TransactionSheetHost(
     onConfirmRule: (RecurringTransaction) -> Unit,
     onStopRule: (Long) -> Unit,
     onDelete: (Transaction) -> Unit,
+    isSubscriptionsView: Boolean,
+    onSubscriptionsViewChange: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit,
     onSave: (
         original: Transaction?,
@@ -172,7 +179,12 @@ fun TransactionSheetHost(
             val shown = transition.targetState ?: transition.currentState ?: return@AnimatedVisibility
             CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
                 SheetSurface(
-                    surfaceKey = shown.ruleId?.let { sheetRuleSurfaceKey(it) } ?: sheetSurfaceKey(shown.transactionId),
+                    surfaceKey =
+                        when {
+                            shown.mode == TransactionSheetMode.MENU -> SHEET_MENU_SURFACE_KEY
+                            shown.ruleId != null -> sheetRuleSurfaceKey(shown.ruleId)
+                            else -> sheetSurfaceKey(shown.transactionId)
+                        },
                     maxHeight = maxSheetHeight,
                     isMorphing = transition.currentState != transition.targetState,
                     onDismiss = close,
@@ -196,7 +208,19 @@ fun TransactionSheetHost(
                         val transaction = state.transactionId?.let { id -> transactions.firstOrNull { it.id == id } }
                         val rule = state.ruleId?.let { id -> recurringRules.firstOrNull { it.id == id } }
                         CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
-                            if (state.ruleId != null) {
+                            if (state.mode == TransactionSheetMode.MENU) {
+                                MenuSheetContent(
+                                    isSubscriptionsView = isSubscriptionsView,
+                                    onSubscriptionsViewChange = { subscriptions ->
+                                        onSubscriptionsViewChange(subscriptions)
+                                        onTargetChange(null)
+                                    },
+                                    onOpenSettings = {
+                                        onTargetChange(null)
+                                        onOpenSettings()
+                                    },
+                                )
+                            } else if (state.ruleId != null) {
                                 // Gone once stopped; the sheet is closing by then.
                                 if (rule != null) {
                                     SuggestionDetailsContent(

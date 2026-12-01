@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -56,6 +57,7 @@ import com.sameerasw.balance.ui.components.UndoChip
 import com.sameerasw.balance.ui.features.HomeScreen
 import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
 import com.sameerasw.balance.ui.sheets.LocalSheetSharedTransitionScope
+import com.sameerasw.balance.ui.sheets.MenuSheetTarget
 import com.sameerasw.balance.ui.sheets.TransactionSheetHost
 import com.sameerasw.balance.ui.sheets.TransactionSheetMode
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
@@ -173,6 +175,9 @@ class MainActivity : AppCompatActivity() {
                                 sheetTransition = sheetTransition,
                                 onTransactionClick = { openSheet(it, TransactionSheetMode.DETAILS, it.type) },
                                 onTransactionLongClick = { openSheet(it, TransactionSheetMode.EDIT, it.type) },
+                                isSubscriptionsView = viewModel.isSubscriptionsView,
+                                subscriptionFrequency = viewModel.subscriptionFrequency,
+                                onSubscriptionFrequencyChange = { viewModel.subscriptionFrequency = it },
                                 onSuggestionClick = { rule ->
                                     if (!isSheetMorphing && sheetTarget == null) {
                                         sheetTarget = TransactionSheetTarget(null, TransactionSheetMode.DETAILS, ruleId = rule.id)
@@ -186,8 +191,11 @@ class MainActivity : AppCompatActivity() {
 
                             // Morphs into the sheet when adding a new transaction.
                             sheetTransition.AnimatedVisibility(
-                                // Only a brand-new transaction morphs out of the buttons; a suggestion has no transaction id either.
-                                visible = { !(it != null && it.transactionId == null && it.ruleId == null) },
+                                // Only a brand-new transaction morphs out of the whole group; the menu morphs out of its
+                                // middle button alone, and a suggestion has no transaction id either.
+                                visible = {
+                                    !(it != null && it.transactionId == null && it.ruleId == null && it.mode != TransactionSheetMode.MENU)
+                                },
                                 enter = fadeIn(),
                                 exit = fadeOut(),
                                 modifier =
@@ -201,7 +209,10 @@ class MainActivity : AppCompatActivity() {
                                 CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
                                     NewTransactionButtons(
                                         onAdd = { type -> openSheet(null, TransactionSheetMode.EDIT, type) },
-                                        onSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
+                                        onMenu = {
+                                            if (!isSheetMorphing && sheetTarget == null) sheetTarget = MenuSheetTarget
+                                        },
+                                        sheetTransition = sheetTransition,
                                         modifier =
                                             Modifier.sheetSharedContainer(
                                                 sheetSurfaceKey(null),
@@ -238,6 +249,11 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
 
+                        // Back from the subscriptions view returns to all transactions; the sheet's own back handling wins while open.
+                        BackHandler(enabled = viewModel.isSubscriptionsView && sheetTarget == null) {
+                            viewModel.isSubscriptionsView = false
+                        }
+
                         TransactionSheetHost(
                             transition = sheetTransition,
                             transactions = transactions,
@@ -251,6 +267,9 @@ class MainActivity : AppCompatActivity() {
                             onConfirmRule = viewModel::confirmRecurring,
                             onStopRule = viewModel::deleteRecurringRule,
                             onDelete = viewModel::deleteTransaction,
+                            isSubscriptionsView = viewModel.isSubscriptionsView,
+                            onSubscriptionsViewChange = { viewModel.isSubscriptionsView = it },
+                            onOpenSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
                             onDraftChange = viewModel::updateDraft,
                             onSave = { original, type, amountCents, note, categoryId, timestamp, repeat ->
                                 if (original != null) {

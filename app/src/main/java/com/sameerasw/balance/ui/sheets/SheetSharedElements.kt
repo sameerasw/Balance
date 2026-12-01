@@ -99,3 +99,5 @@ fun sheetSurfaceKey(transactionId: Long?): String = "surface_${sharedKeyPrefix(t
 fun ruleKeyPrefix(ruleId: Long): String = "rule_$ruleId"
 
 fun sheetRuleSurfaceKey(ruleId: Long): String = "surface_${ruleKeyPrefix(ruleId)}"
+
+const val SHEET_MENU_SURFACE_KEY = "surface_menu"

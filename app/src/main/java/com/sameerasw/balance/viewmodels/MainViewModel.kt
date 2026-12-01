@@ -203,6 +203,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { recurringRepository.confirmNext(rule) }
     }
 
+    // Home shows only repeating transactions while this is on, grouped by subscriptionFrequency's periods.
+    var isSubscriptionsView by mutableStateOf(false)
+    var subscriptionFrequency by mutableStateOf(RepeatFrequency.MONTHLY)
+
     // The last deleted transaction, kept while its undo chip is showing.
     var recentlyDeleted by mutableStateOf<Transaction?>(null)
         private set

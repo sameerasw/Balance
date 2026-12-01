@@ -37,6 +37,15 @@
     <string name="action_done">Done</string>
     <string name="action_delete">Delete</string>
     <string name="action_undo">Undo</string>
+    <string name="menu_title">Menu</string>
+    <string name="menu_view_title">View</string>
+    <string name="menu_view_all">All transactions</string>
+    <string name="menu_view_all_desc">Everything, with your balance</string>
+    <string name="menu_view_subscriptions">Subscriptions</string>
+    <string name="menu_view_subscriptions_desc">Only repeating transactions</string>
+    <string name="subscriptions_empty_title">No subscriptions here</string>
+    <string name="subscriptions_empty_desc">Repeating transactions of this frequency show up here</string>
+    <string name="subscriptions_week_of">Week of %1$s</string>
     <string name="transaction_deleted">Transaction deleted</string>
 
     <string name="settings_section_deposit_types">Money in types</string>

@@ -1,5 +1,7 @@
 package com.sameerasw.balance.ui.features
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.updateTransition
@@ -29,10 +31,12 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -63,6 +67,7 @@ import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.MonthSummary
 import com.sameerasw.balance.domain.model.RecurringTransaction
+import com.sameerasw.balance.domain.model.RepeatFrequency
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
@@ -96,7 +101,10 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -155,6 +163,9 @@ fun HomeScreen(
     onTransactionClick: (Transaction) -> Unit,
     onTransactionLongClick: (Transaction) -> Unit,
     onSuggestionClick: (RecurringTransaction) -> Unit,
+    isSubscriptionsView: Boolean,
+    subscriptionFrequency: RepeatFrequency,
+    onSubscriptionFrequencyChange: (RepeatFrequency) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -162,7 +173,13 @@ fun HomeScreen(
     val categoriesById = categories.associateBy { it.id }
     val scheduledOccurrences = remember(recurringRules) { scheduledOccurrenceKeys(recurringRules) }
     val entries =
-        remember(transactions, monthSummaries, suggestions) { buildChatEntries(transactions, monthSummaries, suggestions) }
+        remember(transactions, monthSummaries, suggestions, recurringRules, isSubscriptionsView, subscriptionFrequency) {
+            if (isSubscriptionsView) {
+                buildSubscriptionEntries(transactions, recurringRules, suggestions, subscriptionFrequency)
+            } else {
+                buildChatEntries(transactions, monthSummaries, suggestions)
+            }
+        }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     // The tapped chip's day while the jump-to-date picker is open; the chip morphs into the picker.
@@ -191,12 +208,22 @@ fun HomeScreen(
         ) {
             // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
             item(key = "header", contentType = "header") {
-                PullTitleHeader(
-                    title = FormatUtil.formatAmount(balanceCents),
-                    caption = stringResource(R.string.home_header_caption),
-                    state = headerState,
-                    modifier = Modifier.padding(top = BLOCK_GAP),
-                )
+                if (isSubscriptionsView) {
+                    PullTitleHeader(
+                        state = headerState,
+                        caption = stringResource(R.string.menu_view_subscriptions),
+                        modifier = Modifier.padding(top = BLOCK_GAP),
+                    ) {
+                        FrequencyPicker(selected = subscriptionFrequency, onSelect = onSubscriptionFrequencyChange)
+                    }
+                } else {
+                    PullTitleHeader(
+                        title = FormatUtil.formatAmount(balanceCents),
+                        caption = stringResource(R.string.home_header_caption),
+                        state = headerState,
+                        modifier = Modifier.padding(top = BLOCK_GAP),
+                    )
+                }
             }
             // Content types let the list recycle a bubble for a bubble, a chip for a chip, as it scrolls.
             items(entries.asReversed(), key = { it.key }, contentType = { it::class }) { entry ->
@@ -205,9 +232,9 @@ fun HomeScreen(
                         is ChatEntry.Empty ->
                             RoundedCardContainer {
                                 IconToggleItem(
-                                    iconRes = R.drawable.rounded_history_24,
-                                    title = stringResource(R.string.home_empty_title),
-                                    description = stringResource(R.string.home_empty_desc),
+                                    iconRes = entry.iconRes,
+                                    title = stringResource(entry.titleRes),
+                                    description = stringResource(entry.descRes),
                                     showToggle = false,
                                 )
                             }
@@ -223,7 +250,11 @@ fun HomeScreen(
                                 },
                             )
 
-                        is ChatEntry.MonthStart -> MonthStartDivider(entry.month)
+                        is ChatEntry.MonthStart -> PeriodStartDivider(formatMonth(entry.month))
+
+                        is ChatEntry.PeriodStart -> PeriodStartDivider(periodLabel(entry.start, entry.frequency))
+
+                        is ChatEntry.PeriodTotals -> MonthTotals(monthInCents = entry.inCents, monthOutCents = entry.outCents)
 
                         is ChatEntry.Suggestion ->
                             SuggestedBubble(
@@ -295,9 +326,22 @@ private sealed interface ChatEntry {
     val key: String
     val topGap: Dp
 
-    data object Empty : ChatEntry {
+    data class Empty(
+        @param:DrawableRes val iconRes: Int,
+        @param:StringRes val titleRes: Int,
+        @param:StringRes val descRes: Int,
+    ) : ChatEntry {
         override val key = "empty"
         override val topGap = 0.dp
+    }
+
+    data class PeriodStart(val start: LocalDate, val frequency: RepeatFrequency, override val topGap: Dp) : ChatEntry {
+        override val key = "period_start_$start"
+    }
+
+    data class PeriodTotals(val start: LocalDate, val inCents: Long, val outCents: Long) : ChatEntry {
+        override val key = "period_totals_$start"
+        override val topGap = BLOCK_GAP
     }
 
     data class MonthStart(val month: YearMonth, override val topGap: Dp) : ChatEntry {
@@ -338,7 +382,9 @@ private fun buildChatEntries(
 ): List<ChatEntry> {
     val zone = ZoneId.systemDefault()
     val entries = mutableListOf<ChatEntry>()
-    if (transactions.isEmpty() && suggestions.isEmpty()) entries += ChatEntry.Empty
+    if (transactions.isEmpty() && suggestions.isEmpty()) {
+        entries += ChatEntry.Empty(R.drawable.rounded_history_24, R.string.home_empty_title, R.string.home_empty_desc)
+    }
 
     fun monthOf(timestamp: Long) = YearMonth.from(Instant.ofEpochMilli(timestamp).atZone(zone))
 
@@ -381,6 +427,119 @@ private fun buildChatEntries(
         if (index < months.lastIndex) entries += ChatEntry.EndBalance(summary)
     }
     return entries
+}
+
+// Only repeating transactions of [frequency]: saved occurrences and upcoming suggestions, in blocks
+// of one period each (a day, week, month or year), each closed by what it cost and brought in.
+private fun buildSubscriptionEntries(
+    transactions: List<Transaction>,
+    rules: List<RecurringTransaction>,
+    suggestions: List<RecurringTransaction>,
+    frequency: RepeatFrequency,
+): List<ChatEntry> {
+    val zone = ZoneId.systemDefault()
+    val matchingRules = rules.filter { it.frequency == frequency }
+    val keys = scheduledOccurrenceKeys(matchingRules)
+    val items =
+        (
+            transactions.filter { it.occurrenceKey() in keys }.map { ChatItem.Saved(it) } +
+                suggestions.filter { it.frequency == frequency }.map { ChatItem.Suggested(it) }
+        ).sortedWith(compareBy<ChatItem> { it.timestamp }.thenBy { it.isSuggestion })
+
+    if (items.isEmpty()) {
+        return listOf(
+            ChatEntry.Empty(R.drawable.rounded_repeat_24, R.string.subscriptions_empty_title, R.string.subscriptions_empty_desc),
+        )
+    }
+
+    val entries = mutableListOf<ChatEntry>()
+    items
+        .groupBy { periodStart(Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate(), frequency) }
+        .toSortedMap()
+        .forEach { (start, periodItems) ->
+            entries += ChatEntry.PeriodStart(start, frequency, topGap = if (entries.isEmpty()) 0.dp else BLOCK_GAP)
+            var previousDay: LocalDate? = null
+            periodItems.forEach { item ->
+                val day = Instant.ofEpochMilli(item.timestamp).atZone(zone).toLocalDate()
+                // A daily period is a single day, already named by its divider.
+                if (frequency != RepeatFrequency.DAILY && day != previousDay) {
+                    entries += ChatEntry.Day(item.timestamp, day, topGap = if (previousDay == null) BUBBLE_GAP else BLOCK_GAP)
+                    previousDay = day
+                }
+                entries +=
+                    when (item) {
+                        is ChatItem.Saved -> ChatEntry.Bubble(item.transaction)
+                        is ChatItem.Suggested -> ChatEntry.Suggestion(item.rule)
+                    }
+            }
+            // Suggestions aren't confirmed yet, so only saved ones are counted.
+            val saved = periodItems.filterIsInstance<ChatItem.Saved>().map { it.transaction }
+            entries +=
+                ChatEntry.PeriodTotals(
+                    start = start,
+                    inCents = saved.filter { it.type == TransactionType.DEPOSIT }.sumOf { it.amountCents },
+                    outCents = saved.filter { it.type == TransactionType.WITHDRAWAL }.sumOf { it.amountCents },
+                )
+        }
+    return entries
+}
+
+private fun periodStart(
+    date: LocalDate,
+    frequency: RepeatFrequency,
+): LocalDate =
+    when (frequency) {
+        RepeatFrequency.DAILY -> date
+        RepeatFrequency.WEEKLY -> date.with(TemporalAdjusters.previousOrSame(WeekFields.of(Locale.getDefault()).firstDayOfWeek))
+        RepeatFrequency.MONTHLY -> date.withDayOfMonth(1)
+        RepeatFrequency.YEARLY -> date.withDayOfYear(1)
+    }
+
+private fun formatMonth(month: YearMonth): String = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+
+@Composable
+private fun periodLabel(
+    start: LocalDate,
+    frequency: RepeatFrequency,
+): String =
+    when (frequency) {
+        RepeatFrequency.DAILY -> start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        RepeatFrequency.WEEKLY ->
+            stringResource(R.string.subscriptions_week_of, start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+        RepeatFrequency.MONTHLY -> formatMonth(YearMonth.from(start))
+        RepeatFrequency.YEARLY -> start.year.toString()
+    }
+
+// Connected toggle buttons choosing which repeat frequency the subscriptions view shows.
+@Composable
+private fun FrequencyPicker(
+    selected: RepeatFrequency,
+    onSelect: (RepeatFrequency) -> Unit,
+) {
+    val view = LocalView.current
+    val options = RepeatFrequency.entries
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        modifier = Modifier.padding(bottom = 8.dp),
+    ) {
+        options.forEachIndexed { index, option ->
+            ToggleButton(
+                checked = option == selected,
+                onCheckedChange = {
+                    HapticUtil.performUIHaptic(view)
+                    onSelect(option)
+                },
+                shapes =
+                    when (index) {
+                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                    },
+            ) {
+                Text(stringResource(option.labelRes()))
+            }
+        }
+    }
 }
 
 private sealed interface ChatItem {
@@ -429,10 +588,9 @@ private fun MonthTotals(
     }
 }
 
-// Opens a month: a squiggle split around the month's name, each half reaching its screen edge.
+// Opens a month or period: a squiggle split around its name, each half reaching its screen edge.
 @Composable
-private fun MonthStartDivider(month: YearMonth) {
-    val monthName = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+private fun PeriodStartDivider(label: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -440,7 +598,7 @@ private fun MonthStartDivider(month: YearMonth) {
     ) {
         SquiggleDivider(modifier = Modifier.weight(1f), bleedStart = 16.dp, bleedEnd = 0.dp)
         Text(
-            text = monthName,
+            text = label,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

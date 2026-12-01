@@ -1,5 +1,6 @@
 package com.sameerasw.balance.ui.components
 
+import androidx.compose.animation.core.Transition
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,15 +19,19 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.ui.sheets.MenuSheetTarget
+import com.sameerasw.balance.ui.sheets.SHEET_MENU_SURFACE_KEY
+import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
 import com.sameerasw.balance.utils.HapticUtil
 
 // The floating button group: + on the left opens a new deposit, − on the right a new withdrawal
-// (so the sheet starts on that side), and the app logo between them opens Settings. Built from the
+// (so the sheet starts on that side), and the app logo between them opens the menu. Built from the
 // split button's own leading and trailing buttons, since SplitButtonLayout only takes two.
 @Composable
 fun NewTransactionButtons(
     onAdd: (TransactionType) -> Unit,
-    onSettings: () -> Unit,
+    onMenu: () -> Unit,
+    sheetTransition: Transition<TransactionSheetTarget?>,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -52,21 +57,30 @@ fun NewTransactionButtons(
             )
         }
 
-        Button(
-            onClick = {
-                HapticUtil.performUIHaptic(view)
-                onSettings()
-            },
-            shape = RoundedCornerShape(MIDDLE_CORNER),
-            contentPadding = PaddingValues(horizontal = 20.dp),
-            modifier = Modifier.height(NewTransactionButtonsHeight),
-        ) {
-            Icon(
-                // The single-colour logo, tinted like the + and − icons.
-                painter = painterResource(id = R.drawable.ic_stat_name),
-                contentDescription = stringResource(R.string.settings_title),
-                modifier = Modifier.size(iconSize),
-            )
+        // Opens the menu sheet, morphing into it.
+        val middleShape = RoundedCornerShape(MIDDLE_CORNER)
+        MorphSource(
+            transition = sheetTransition,
+            id = MenuSheetTarget,
+            sharedKey = SHEET_MENU_SURFACE_KEY,
+            shape = middleShape,
+        ) { morphModifier ->
+            Button(
+                onClick = {
+                    HapticUtil.performUIHaptic(view)
+                    onMenu()
+                },
+                shape = middleShape,
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                modifier = morphModifier.height(NewTransactionButtonsHeight),
+            ) {
+                Icon(
+                    // The single-colour logo, tinted like the + and − icons.
+                    painter = painterResource(id = R.drawable.ic_stat_name),
+                    contentDescription = stringResource(R.string.menu_title),
+                    modifier = Modifier.size(iconSize),
+                )
+            }
         }
 
         SplitButtonDefaults.TrailingButton(
