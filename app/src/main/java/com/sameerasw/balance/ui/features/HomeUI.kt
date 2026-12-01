@@ -118,8 +118,9 @@ import com.sameerasw.balance.domain.model.RecurringTransaction
 import com.sameerasw.balance.domain.model.RepeatFrequency
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.ui.components.ActivityCalendarCard
 import com.sameerasw.balance.ui.components.CategoryIcon
-import com.sameerasw.balance.ui.components.DatePickerCard
+import com.sameerasw.balance.ui.components.DayFlow
 import com.sameerasw.balance.ui.components.MorphOverlay
 import com.sameerasw.balance.ui.components.MorphSource
 import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
@@ -250,6 +251,19 @@ fun HomeScreen(
             } else {
                 buildChatEntries(transactions, monthSummaries, suggestions)
             }
+        }
+    // Money moved each day, for tinting the jump-to-date calendar.
+    val dailyTotals =
+        remember(transactions) {
+            val zone = ZoneId.systemDefault()
+            transactions
+                .groupBy { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }
+                .mapValues { (_, dayTransactions) ->
+                    DayFlow(
+                        inCents = dayTransactions.filter { it.type == TransactionType.DEPOSIT }.sumOf { it.amountCents },
+                        outCents = dayTransactions.filter { it.type == TransactionType.WITHDRAWAL }.sumOf { it.amountCents },
+                    )
+                }
         }
     val listState = rememberLazyListState()
     // A faint tick each time a row scrolls past.
@@ -454,17 +468,15 @@ fun HomeScreen(
             shape = MaterialTheme.shapes.extraLarge,
             onDismiss = { jumpFrom = null },
         ) { day, cardModifier ->
-            DatePickerCard(
-                initialMillis = day.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                onConfirm = { picked ->
+            ActivityCalendarCard(
+                initialDate = day,
+                dailyTotals = dailyTotals,
+                onPick = { target ->
                     jumpFrom = null
-                    val target = Instant.ofEpochMilli(picked).atZone(ZoneId.systemDefault()).toLocalDate()
                     val index = indexOfClosestDay(entries, target)
                     if (index != null) scope.launch { listState.animateScrollToItem(index) }
                 },
-                onDismiss = { jumpFrom = null },
                 modifier = cardModifier,
-                confirmOnPick = true,
             )
         }
     }
