@@ -155,4 +155,13 @@
         <item quantity="one">%d match</item>
         <item quantity="other">%d matches</item>
     </plurals>
+    <string name="settings_section_backup">Backup</string>
+    <string name="backup_export_title">Back up</string>
+    <string name="backup_import_title">Restore</string>
+    <string name="backup_import_confirm_title">Restore this backup?</string>
+    <string name="backup_import_confirm_desc">Everything in the app now will be replaced with the backup. This can\'t be undone.</string>
+    <string name="backup_import_confirm">Restore</string>
+    <string name="backup_done">Backed up %1$d transactions and %2$d types</string>
+    <string name="backup_restored">Restored %1$d transactions and %2$d types</string>
+    <string name="backup_failed">Couldn\'t read or write that file</string>
 </resources>

@@ -18,6 +18,8 @@ abstract class BalanceDatabase : RoomDatabase() {
 
     abstract fun recurringTransactionDao(): RecurringTransactionDao
 
+    abstract fun backupDao(): BackupDao
+
     companion object {
         private const val DATABASE_NAME = "balance.db"
 
