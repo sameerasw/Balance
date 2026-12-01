@@ -33,4 +33,9 @@ class TransactionRepository(context: Context) {
         )
 
     suspend fun updateTransaction(transaction: Transaction) = dao.update(transaction.toEntity())
+
+    suspend fun deleteTransaction(id: Long) = dao.deleteById(id)
+
+    // Puts a deleted transaction back under its old id, so it returns to the same place.
+    suspend fun restoreTransaction(transaction: Transaction) = dao.insert(transaction.toEntity())
 }

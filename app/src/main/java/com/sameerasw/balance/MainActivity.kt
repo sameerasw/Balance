@@ -15,6 +15,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
@@ -25,6 +27,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,6 +52,7 @@ import com.sameerasw.balance.ui.components.BlurredScreen
 import com.sameerasw.balance.ui.components.NewTransactionButtons
 import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
 import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
+import com.sameerasw.balance.ui.components.UndoChip
 import com.sameerasw.balance.ui.features.HomeScreen
 import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
 import com.sameerasw.balance.ui.sheets.LocalSheetSharedTransitionScope
@@ -206,6 +210,32 @@ class MainActivity : AppCompatActivity() {
                                     )
                                 }
                             }
+
+                            // Keyed by id so a second delete restarts the countdown.
+                            val deleted = viewModel.recentlyDeleted
+                            AnimatedVisibility(
+                                visible = deleted != null,
+                                enter = fadeIn() + slideInVertically { it },
+                                exit = fadeOut() + slideOutVertically { it },
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .windowInsetsPadding(WindowInsets.navigationBars)
+                                        .padding(bottom = NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight + 12.dp),
+                            ) {
+                                // Keeps the chip filled in while it slides away after the undo state clears.
+                                var lastDeleted by remember { mutableStateOf(deleted) }
+                                if (deleted != null) lastDeleted = deleted
+                                lastDeleted?.let {
+                                    key(it.id) {
+                                        UndoChip(
+                                            message = stringResource(R.string.transaction_deleted),
+                                            onUndo = viewModel::undoDelete,
+                                            onDismiss = viewModel::dismissUndo,
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         TransactionSheetHost(
@@ -220,6 +250,7 @@ class MainActivity : AppCompatActivity() {
                             onStopEditing = viewModel::clearDraft,
                             onConfirmRule = viewModel::confirmRecurring,
                             onStopRule = viewModel::deleteRecurringRule,
+                            onDelete = viewModel::deleteTransaction,
                             onDraftChange = viewModel::updateDraft,
                             onSave = { original, type, amountCents, note, categoryId, timestamp, repeat ->
                                 if (original != null) {

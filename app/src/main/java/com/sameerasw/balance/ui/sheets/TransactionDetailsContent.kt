@@ -9,11 +9,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,6 +49,7 @@ fun TransactionDetailsContent(
     category: Category?,
     balanceAfterCents: Long,
     onEdit: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -137,24 +139,49 @@ fun TransactionDetailsContent(
             }
         }
 
-        Button(
-            onClick = {
-                HapticUtil.performVirtualKeyHaptic(view)
-                onEdit()
-            },
-            shape = MaterialTheme.shapes.extraLarge,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(BOTTOM_ROW_HEIGHT),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(SplitButtonDefaults.Spacing),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.rounded_edit_24),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.action_edit))
+            SplitButtonDefaults.LeadingButton(
+                onClick = {
+                    HapticUtil.performHeavyHaptic(view)
+                    onDelete()
+                },
+                shapes = SplitButtonDefaults.leadingButtonShapesFor(BOTTOM_ROW_HEIGHT),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    ),
+                modifier = Modifier.size(width = 80.dp, height = BOTTOM_ROW_HEIGHT),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_delete_24),
+                    contentDescription = stringResource(R.string.action_delete),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            SplitButtonDefaults.TrailingButton(
+                onClick = {
+                    HapticUtil.performVirtualKeyHaptic(view)
+                    onEdit()
+                },
+                shapes = SplitButtonDefaults.trailingButtonShapesFor(BOTTOM_ROW_HEIGHT),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(BOTTOM_ROW_HEIGHT),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_edit_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.action_edit))
+            }
         }
     }
 }

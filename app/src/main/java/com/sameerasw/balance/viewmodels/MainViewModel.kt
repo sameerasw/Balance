@@ -5,7 +5,9 @@ import android.content.Context
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sameerasw.balance.R
@@ -199,6 +201,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Records a suggested occurrence as a real transaction at its scheduled time.
     fun confirmRecurring(rule: RecurringTransaction) {
         viewModelScope.launch { recurringRepository.confirmNext(rule) }
+    }
+
+    // The last deleted transaction, kept while its undo chip is showing.
+    var recentlyDeleted by mutableStateOf<Transaction?>(null)
+        private set
+
+    fun deleteTransaction(transaction: Transaction) {
+        recentlyDeleted = transaction
+        viewModelScope.launch { transactionRepository.deleteTransaction(transaction.id) }
+    }
+
+    fun undoDelete() {
+        val transaction = recentlyDeleted ?: return
+        recentlyDeleted = null
+        viewModelScope.launch { transactionRepository.restoreTransaction(transaction) }
+    }
+
+    fun dismissUndo() {
+        recentlyDeleted = null
     }
 
     // Stops a rule; transactions it already added stay.

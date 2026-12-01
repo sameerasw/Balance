@@ -105,6 +105,7 @@ fun TransactionSheetHost(
     onStopEditing: () -> Unit,
     onConfirmRule: (RecurringTransaction) -> Unit,
     onStopRule: (Long) -> Unit,
+    onDelete: (Transaction) -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit,
     onSave: (
         original: Transaction?,
@@ -219,6 +220,10 @@ fun TransactionSheetHost(
                                     onEdit = {
                                         onStartEditing(transaction)
                                         onTargetChange(state.copy(mode = TransactionSheetMode.EDIT, returnsToDetails = true))
+                                    },
+                                    onDelete = {
+                                        onTargetChange(null)
+                                        onDelete(transaction)
                                     },
                                 )
                             } else {
