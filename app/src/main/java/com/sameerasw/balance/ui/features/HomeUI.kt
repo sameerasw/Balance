@@ -308,6 +308,7 @@ fun HomeScreen(
                 },
                 onDismiss = { jumpFrom = null },
                 modifier = cardModifier,
+                confirmOnPick = true,
             )
         }
     }

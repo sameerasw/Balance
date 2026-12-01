@@ -32,6 +32,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,13 +130,15 @@ fun <T> BoxScope.MorphOverlay(
     }
 }
 
-// Changes only the date of [initialMillis], keeping its time of day.
+// Changes only the date of [initialMillis], keeping its time of day. With [confirmOnPick] there are no
+// buttons: tapping a day confirms it straight away, and dismissing is left to the backdrop.
 @Composable
 fun DatePickerCard(
     initialMillis: Long,
     onConfirm: (Long) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    confirmOnPick: Boolean = false,
 ) {
     val view = LocalView.current
     val zone = ZoneId.systemDefault()
@@ -146,17 +149,26 @@ fun DatePickerCard(
             initialSelectedDateMillis = initial.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         )
 
+    val confirm: () -> Unit = {
+        HapticUtil.performUIHaptic(view)
+        state.selectedDateMillis?.let { utcMidnight ->
+            val date = Instant.ofEpochMilli(utcMidnight).atZone(ZoneOffset.UTC).toLocalDate()
+            onConfirm(initial.with(date).toInstant().toEpochMilli())
+        }
+    }
+    if (confirmOnPick) {
+        val initialSelection = remember { state.selectedDateMillis }
+        LaunchedEffect(state.selectedDateMillis) {
+            if (state.selectedDateMillis != initialSelection) confirm()
+        }
+    }
+
     PickerCard(
         modifier = modifier,
         confirmEnabled = state.selectedDateMillis != null,
-        onConfirm = {
-            HapticUtil.performUIHaptic(view)
-            state.selectedDateMillis?.let { utcMidnight ->
-                val date = Instant.ofEpochMilli(utcMidnight).atZone(ZoneOffset.UTC).toLocalDate()
-                onConfirm(initial.with(date).toInstant().toEpochMilli())
-            }
-        },
+        onConfirm = confirm,
         onDismiss = onDismiss,
+        showActions = !confirmOnPick,
     ) {
         DatePicker(state = state, showModeToggle = false)
     }
@@ -216,6 +228,7 @@ private fun PickerCard(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     leadingAction: (@Composable () -> Unit)? = null,
+    showActions: Boolean = true,
     picker: @Composable () -> Unit,
 ) {
     Surface(
@@ -223,9 +236,12 @@ private fun PickerCard(
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = if (showActions) Modifier else Modifier.padding(bottom = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             picker()
-            Row(
+            if (showActions) Row(
                 modifier =
                     Modifier
                         .fillMaxWidth()
