@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -90,8 +91,11 @@ import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.SquiggleDivider
+import com.sameerasw.balance.ui.components.iconRes
+import com.sameerasw.balance.ui.components.labelRes
 import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
+import com.sameerasw.balance.ui.components.richColor
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
@@ -1067,7 +1071,7 @@ private fun DateChip(
 @Composable
 private fun TransactionAvatar(category: Category?) {
     if (category != null) {
-        CategoryIcon(category = category, size = AVATAR_SIZE)
+        WithGroupChip(category) { CategoryIcon(category = category, size = AVATAR_SIZE) }
     } else {
         Spacer(modifier = Modifier.size(AVATAR_SIZE))
     }
@@ -1092,19 +1096,57 @@ private fun BubbleAvatar(
         sharedKey = avatarSurfaceKey(transaction.id),
         shape = CircleShape,
     ) { morphModifier ->
-        CategoryIcon(
-            category = category,
-            size = AVATAR_SIZE,
-            modifier =
-                morphModifier
-                    .clip(CircleShape)
-                    .clickable {
-                        HapticUtil.performUIHaptic(view)
-                        onClick()
-                    },
-        )
+        WithGroupChip(category) {
+            CategoryIcon(
+                category = category,
+                size = AVATAR_SIZE,
+                modifier =
+                    morphModifier
+                        .clip(CircleShape)
+                        .clickable {
+                            HapticUtil.performUIHaptic(view)
+                            onClick()
+                        },
+            )
+        }
     }
 }
+
+// The type's group, if any, as a small chip on the avatar's bottom right corner.
+@Composable
+private fun WithGroupChip(
+    category: Category,
+    avatar: @Composable () -> Unit,
+) {
+    val group = category.group
+    if (group == null) {
+        avatar()
+        return
+    }
+    Box {
+        avatar()
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 4.dp, y = 4.dp)
+                    .size(GROUP_CHIP_SIZE)
+                    .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                    .padding(1.5.dp)
+                    .background(group.richColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(id = group.iconRes),
+                contentDescription = stringResource(group.labelRes),
+                tint = Color.White,
+                modifier = Modifier.size(GROUP_CHIP_SIZE - 6.dp),
+            )
+        }
+    }
+}
+
+private val GROUP_CHIP_SIZE = 18.dp
 
 private val AVATAR_SIZE = 36.dp
 private val BUBBLE_GAP = 6.dp

@@ -8,7 +8,12 @@ data class Category(
     val imageUri: String? = null,
     val color: Int? = null,
     val sortOrder: Int = 0,
+    // Key of the preset group this type belongs to; see group.
+    val groupName: String? = null,
 ) {
+    val group: CategoryGroup?
+        get() = CategoryGroup.fromKey(groupName)
+
     val initial: String
         get() = name.trim().firstOrNull()?.uppercase() ?: ""
 

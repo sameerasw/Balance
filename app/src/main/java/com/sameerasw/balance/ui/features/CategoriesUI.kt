@@ -1,9 +1,12 @@
 package com.sameerasw.balance.ui.features
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -18,13 +21,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.domain.model.CategoryGroup
 import com.sameerasw.balance.ui.components.CategoryIcon
+import com.sameerasw.balance.ui.components.iconRes
+import com.sameerasw.balance.ui.components.labelRes
+import com.sameerasw.balance.ui.components.pastelColor
+import com.sameerasw.balance.ui.components.richColor
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.utils.HapticUtil
 import sh.calvin.reorderable.ReorderableColumn
@@ -62,6 +71,8 @@ fun CategoryList(
                         leading = { CategoryIcon(category = category) },
                         isDragging = isDragging,
                         trailing = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            category.group?.let { group -> GroupBadge(group) }
                             IconButton(
                                 onClick = {},
                                 modifier =
@@ -75,6 +86,7 @@ fun CategoryList(
                                     contentDescription = dragLabel,
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
                             }
                         },
                     )
@@ -128,4 +140,23 @@ private fun CategoryRow(
             )
         },
     )
+}
+
+// The type's group as a small icon in the group's colours.
+@Composable
+private fun GroupBadge(group: CategoryGroup) {
+    Box(
+        modifier =
+            Modifier
+                .size(28.dp)
+                .background(group.richColor, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(id = group.iconRes),
+            contentDescription = stringResource(group.labelRes),
+            tint = Color.White,
+            modifier = Modifier.size(16.dp),
+        )
+    }
 }

@@ -18,6 +18,8 @@ data class CategoryEntity(
     @ColumnInfo(name = "color") val color: Int? = null,
     // Position within the Settings lists and the transaction carousel.
     @ColumnInfo(name = "sort_order", defaultValue = "0") val sortOrder: Int = 0,
+    // Preset group's enum name, e.g. "BILLS"; null leaves the type ungrouped.
+    @ColumnInfo(name = "group_name") val groupName: String? = null,
 )
 
 fun CategoryEntity.toDomain(): Category =
@@ -28,6 +30,7 @@ fun CategoryEntity.toDomain(): Category =
         imageUri = imageUri,
         color = color,
         sortOrder = sortOrder,
+        groupName = groupName,
     )
 
 fun Category.toEntity(): CategoryEntity =
@@ -38,4 +41,5 @@ fun Category.toEntity(): CategoryEntity =
         imageUri = imageUri,
         color = color,
         sortOrder = sortOrder,
+        groupName = groupName,
     )

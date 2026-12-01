@@ -1,38 +1,33 @@
 package com.sameerasw.balance.ui.sheets
 
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.ui.text.input.KeyboardType
-import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenu
-import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenuItem
-import com.sameerasw.balance.utils.CategoryImageStore
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.ui.draw.clip
-import com.sameerasw.balance.ui.components.imageModel
-import com.sameerasw.balance.ui.components.pastelColor
-import com.sameerasw.balance.ui.core.pickers.ColorSwatchPicker
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -59,13 +55,24 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.domain.model.CategoryGroup
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.TransactionTypeToggle
+import com.sameerasw.balance.ui.components.iconRes
+import com.sameerasw.balance.ui.components.imageModel
+import com.sameerasw.balance.ui.components.labelRes
+import com.sameerasw.balance.ui.components.pastelColor
+import com.sameerasw.balance.ui.components.richColor
+import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenu
+import com.sameerasw.balance.ui.core.menus.SegmentedDropdownMenuItem
+import com.sameerasw.balance.ui.core.pickers.ColorSwatchPicker
 import com.sameerasw.balance.ui.core.sheets.BalanceBottomSheet
+import com.sameerasw.balance.utils.CategoryImageStore
 import com.sameerasw.balance.utils.HapticUtil
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -82,6 +89,7 @@ fun CategorySheet(
     var name by remember { mutableStateOf(category?.name ?: "") }
     var type by remember { mutableStateOf(category?.type ?: defaultType) }
     var color by remember { mutableStateOf(category?.color) }
+    var group by remember { mutableStateOf(category?.group) }
     var existingImage by remember { mutableStateOf(category?.imageUri) }
     // A device content URI from the photo picker or an http(s) link; copied into app storage on save.
     var pickedImage by remember { mutableStateOf<Uri?>(null) }
@@ -142,9 +150,10 @@ fun CategorySheet(
     val save = {
         HapticUtil.performVirtualKeyHaptic(view)
         // Copied from the existing type so fields this sheet doesn't edit (like its position) are kept.
+        val groupKey = group?.name
         val edited =
-            category?.copy(name = trimmedName, type = type, imageUri = existingImage, color = color)
-                ?: Category(id = 0, name = trimmedName, type = type, imageUri = existingImage, color = color)
+            category?.copy(name = trimmedName, type = type, imageUri = existingImage, color = color, groupName = groupKey)
+                ?: Category(id = 0, name = trimmedName, type = type, imageUri = existingImage, color = color, groupName = groupKey)
         onSave(edited, pickedImage)
         close()
     }
@@ -279,6 +288,43 @@ fun CategorySheet(
                         ),
                     keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 )
+            }
+
+            Text(
+                text = stringResource(R.string.category_group),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    selected = group == null,
+                    onClick = {
+                        HapticUtil.performUIHaptic(view)
+                        group = null
+                    },
+                    label = { Text(stringResource(R.string.category_group_none)) },
+                )
+                CategoryGroup.entries.forEach { option ->
+                    FilterChip(
+                        selected = group == option,
+                        onClick = {
+                            HapticUtil.performUIHaptic(view)
+                            group = if (group == option) null else option
+                        },
+                        label = { Text(stringResource(option.labelRes)) },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(id = option.iconRes),
+                                contentDescription = null,
+                                tint = option.richColor,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize),
+                            )
+                        },
+                    )
+                }
             }
 
             ColorSwatchPicker(
