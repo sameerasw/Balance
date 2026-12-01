@@ -17,7 +17,27 @@ class RecurringTransactionRepository(context: Context) {
 
     fun observeRules(): Flow<List<RecurringTransaction>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
-    suspend fun addRule(rule: RecurringTransaction): Long = dao.insert(rule.copy(id = 0).toEntity())
+    suspend fun addRule(rule: RecurringTransaction): Long =
+        database.withTransaction {
+            dao.insert(rule.copy(id = 0).toEntity()).also { stopDuplicates() }
+        }
+
+    // Rules on the same cycle would suggest every occurrence twice, so only the one furthest along
+    // stays active. The rest are stopped rather than deleted so their past transactions still show
+    // as repeating.
+    suspend fun stopDuplicateRules() = database.withTransaction { stopDuplicates() }
+
+    private suspend fun stopDuplicates() {
+        val kept = mutableListOf<RecurringTransaction>()
+        dao
+            .getAll()
+            .map { it.toDomain() }
+            .filterNot { it.isStopped }
+            .sortedWith(compareByDescending<RecurringTransaction> { it.nextDueAt }.thenBy { it.id })
+            .forEach { rule ->
+                if (kept.any { it.isSameScheduleAs(rule) }) dao.stop(rule.id) else kept += rule
+            }
+    }
 
     suspend fun stopRule(id: Long) = dao.stop(id)
 
@@ -31,6 +51,7 @@ class RecurringTransactionRepository(context: Context) {
     ) = database.withTransaction {
         dao.stop(old.id)
         dao.insert(renewed.copy(id = 0, isStopped = false).toEntity())
+        stopDuplicates()
     }
 
     // Records the rule's next occurrence as a real transaction at its scheduled time and moves the rule

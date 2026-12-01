@@ -113,6 +113,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
+            recurringRepository.stopDuplicateRules()
             recurringRepository.observeRules().collect { recurringRules.value = it }
         }
         viewModelScope.launch {
