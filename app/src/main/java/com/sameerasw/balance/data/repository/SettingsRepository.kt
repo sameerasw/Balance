@@ -70,6 +70,12 @@ class SettingsRepository(context: Context) {
         prefs.edit { putStringSet(KEY_SMS_BANKS, banks) }
     }
 
+    fun isIslandCompactEnabled(): Boolean = prefs.getBoolean(KEY_ISLAND_COMPACT, false)
+
+    fun setIslandCompactEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_ISLAND_COMPACT, enabled) }
+    }
+
     companion object {
         private val DEFAULT_SMS_BANKS = setOf("boc")
         const val KEY_SMS_MONITOR_ENABLED = "sms_monitor_enabled"
@@ -83,5 +89,6 @@ class SettingsRepository(context: Context) {
         const val KEY_REMINDER_ENABLED = "reminder_enabled"
         const val KEY_APP_LOCK = "app_lock"
         const val KEY_REMINDER_MINUTES = "reminder_minutes"
+        const val KEY_ISLAND_COMPACT = "island_compact"
     }
 }

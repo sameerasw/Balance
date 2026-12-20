@@ -27,9 +27,8 @@ ksp {
 
 android {
     namespace = "com.sameerasw.balance"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.sameerasw.balance"
@@ -73,6 +72,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":island-sdk-compose"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)

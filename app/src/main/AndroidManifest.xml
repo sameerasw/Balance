@@ -66,6 +66,23 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/balance_widget_info" />
         </receiver>
+
+        <service
+            android:name=".island.BalanceIslandService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.sameerasw.island.PROVIDER" />
+            </intent-filter>
+            <meta-data
+                android:name="com.sameerasw.island.provider.label"
+                android:value="@string/app_name" />
+            <meta-data
+                android:name="com.sameerasw.island.provider.description"
+                android:value="@string/island_provider_description" />
+            <meta-data
+                android:name="com.sameerasw.island.provider.priority"
+                android:value="58" />
+        </service>
     </application>
 
 </manifest>

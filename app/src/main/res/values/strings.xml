@@ -188,4 +188,7 @@
     <string name="sms_logged">Logged from SMS</string>
     <string name="perm_notification_access_title">Notification access</string>
     <string name="perm_notification_access_desc">Reads incoming bank SMS notifications to log transactions. Nothing leaves your device.</string>
+    <string name="island_provider_description">Your current balance, monthly summary, and recent transactions on the Island.</string>
+    <string name="island_option_compact">Show balance in compact pill</string>
+    <string name="island_this_month">This month</string>
 </resources>
