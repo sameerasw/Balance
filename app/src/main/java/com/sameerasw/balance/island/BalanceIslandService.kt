@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import com.sameerasw.balance.MainActivity
 import com.sameerasw.balance.data.repository.CategoryRepository
 import com.sameerasw.balance.data.repository.SettingsRepository
@@ -124,22 +125,22 @@ class BalanceIslandService : ComposeIslandProviderService() {
             host = hostInfoState.value,
             onOpenApp = { host?.openApp(itemKey) },
             onCreateTransaction = { type ->
-                launchNewTransaction(type)
-                host?.collapse(itemKey)
+                launchNewTransaction(type, itemKey)
             },
             onHeight = { host?.resize(itemKey, it) },
             onSnapshot = { host?.snapshot(itemKey, it) },
         )
     }
 
-    private fun launchNewTransaction(type: TransactionType) {
-        val intent = Intent(applicationContext, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE, type.name)
-        try {
-            startActivity(intent)
-        } catch (_: Exception) {
-            host?.openApp(BalanceIslandPayload.ITEM_KEY)
-        }
+    private fun launchNewTransaction(
+        type: TransactionType,
+        itemKey: String,
+    ) {
+        pendingNewTransactionType.value = type
+        host?.openApp(itemKey)
+    }
+
+    companion object {
+        val pendingNewTransactionType = mutableStateOf<TransactionType?>(null)
     }
 }

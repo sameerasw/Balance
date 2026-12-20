@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.island.BalanceIslandService
 import com.sameerasw.balance.reminders.DailyReminder
 import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
@@ -171,6 +172,14 @@ class MainActivity : AppCompatActivity() {
                     widgetNewType.value = null
                     sheetTarget = null
                     openSheet(null, TransactionSheetMode.EDIT, pendingWidgetType)
+                }
+            }
+            val pendingIslandType = BalanceIslandService.pendingNewTransactionType.value
+            LaunchedEffect(pendingIslandType) {
+                if (pendingIslandType != null) {
+                    BalanceIslandService.pendingNewTransactionType.value = null
+                    sheetTarget = null
+                    openSheet(null, TransactionSheetMode.EDIT, pendingIslandType)
                 }
             }
             LaunchedEffect(isSheetMorphing, sheetTarget) {
