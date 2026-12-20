@@ -6,12 +6,15 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.Transition
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -22,6 +25,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.text.font.FontWeight
@@ -243,14 +247,20 @@ fun HomeScreen(
         if (searchQuery == null) searchTokens = emptyList()
     }
     val pickedTokens = searchTokens.map { it.first }
+    var expandedMonths by remember { mutableStateOf(setOf(YearMonth.now())) }
+    var pendingJumpDate by remember { mutableStateOf<LocalDate?>(null) }
+    val toggleMonth: (YearMonth) -> Unit = { month ->
+        HapticUtil.performUIHaptic(view)
+        expandedMonths = if (month in expandedMonths) expandedMonths - month else expandedMonths + month
+    }
     val entries =
-        remember(transactions, monthSummaries, suggestions, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, searchTokens, categories) {
+        remember(transactions, monthSummaries, suggestions, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, searchTokens, categories, expandedMonths) {
             if (searchQuery != null) {
                 buildSearchEntries(transactions, categories, searchQuery, pickedTokens)
             } else if (isSubscriptionsView) {
                 buildSubscriptionEntries(transactions, recurringRules, suggestions, subscriptionFrequency)
             } else {
-                buildChatEntries(transactions, monthSummaries, suggestions)
+                buildChatEntries(transactions, monthSummaries, suggestions, expandedMonths = expandedMonths)
             }
         }
     // Money moved each day, for tinting the jump-to-date calendar.
@@ -274,6 +284,12 @@ fun HomeScreen(
             .collect { if (listState.isScrollInProgress) HapticUtil.performScrollTickHaptic(view) }
     }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(pendingJumpDate, entries) {
+        val target = pendingJumpDate ?: return@LaunchedEffect
+        pendingJumpDate = null
+        val index = indexOfClosestDay(entries, target)
+        if (index != null) listState.animateScrollToItem(index)
+    }
     // The tapped chip's day while the jump-to-date picker is open; the chip morphs into the picker.
     var jumpFrom by remember { mutableStateOf<LocalDate?>(null) }
     val jumpTransition = updateTransition(jumpFrom, label = "jump_to_date")
@@ -361,8 +377,16 @@ fun HomeScreen(
                 Box(
                     modifier =
                         Modifier
-                            .animateItem()
-                            .padding(top = entry.topGap),
+                            .animateItem(
+                                fadeInSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                                placementSpec =
+                                    spring(
+                                        dampingRatio = Spring.DampingRatioLowBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                        visibilityThreshold = IntOffset.VisibilityThreshold,
+                                    ),
+                                fadeOutSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                            ).padding(top = entry.topGap),
                 ) {
                     when (entry) {
                         is ChatEntry.Empty ->
@@ -386,7 +410,11 @@ fun HomeScreen(
                                 },
                             )
 
-                        is ChatEntry.MonthStart -> PeriodStartDivider(formatMonth(entry.month))
+                        is ChatEntry.MonthStart ->
+                            PeriodStartDivider(
+                                label = formatMonth(entry.month),
+                                onClick = if (entry.collapsible) ({ toggleMonth(entry.month) }) else null,
+                            )
 
                         is ChatEntry.PeriodStart -> PeriodStartDivider(periodLabel(entry.start, entry.frequency))
 
@@ -413,9 +441,19 @@ fun HomeScreen(
                                 onAvatarClick = { onAvatarClick(entry.transaction) },
                             )
 
-                        is ChatEntry.Totals -> MonthTotals(monthInCents = entry.summary.inCents, monthOutCents = entry.summary.outCents)
+                        is ChatEntry.Totals ->
+                            MonthTotals(
+                                monthInCents = entry.summary.inCents,
+                                monthOutCents = entry.summary.outCents,
+                                showDivider = entry.showDivider,
+                                onClick = if (entry.collapsible) ({ toggleMonth(entry.summary.month) }) else null,
+                            )
 
-                        is ChatEntry.EndBalance -> MonthEndBalance(entry.summary)
+                        is ChatEntry.EndBalance ->
+                            MonthEndBalance(
+                                summary = entry.summary,
+                                onClick = if (entry.collapsible) ({ toggleMonth(entry.summary.month) }) else null,
+                            )
                     }
                 }
             }
@@ -474,8 +512,9 @@ fun HomeScreen(
                 dailyTotals = dailyTotals,
                 onPick = { target ->
                     jumpFrom = null
-                    val index = indexOfClosestDay(entries, target)
-                    if (index != null) scope.launch { listState.animateScrollToItem(index) }
+                    val targetMonth = YearMonth.from(target)
+                    if (targetMonth !in expandedMonths) expandedMonths = expandedMonths + targetMonth
+                    pendingJumpDate = target
                 },
                 modifier = cardModifier,
             )
@@ -495,9 +534,14 @@ private fun EdgeScroller(
     // The timestamp of the day each entry falls in: the nearest date chip at or above it.
     val dayAt =
         remember(entries) {
+            val zone = ZoneId.systemDefault()
             var last: Long? = null
             entries.map { entry ->
-                if (entry is ChatEntry.Day) last = entry.timestamp
+                when (entry) {
+                    is ChatEntry.Day -> last = entry.timestamp
+                    is ChatEntry.MonthStart -> last = entry.month.atDay(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                    else -> Unit
+                }
                 last
             }
         }
@@ -643,7 +687,11 @@ private sealed interface ChatEntry {
         override val topGap = BLOCK_GAP
     }
 
-    data class MonthStart(val month: YearMonth, override val topGap: Dp) : ChatEntry {
+    data class MonthStart(
+        val month: YearMonth,
+        override val topGap: Dp,
+        val collapsible: Boolean = false,
+    ) : ChatEntry {
         override val key = "start_$month"
     }
 
@@ -661,12 +709,19 @@ private sealed interface ChatEntry {
         override val topGap = BUBBLE_GAP
     }
 
-    data class Totals(val summary: MonthSummary) : ChatEntry {
+    data class Totals(
+        val summary: MonthSummary,
+        val showDivider: Boolean = true,
+        val collapsible: Boolean = false,
+    ) : ChatEntry {
         override val key = "totals_${summary.month}"
         override val topGap = BLOCK_GAP
     }
 
-    data class EndBalance(val summary: MonthSummary) : ChatEntry {
+    data class EndBalance(
+        val summary: MonthSummary,
+        val collapsible: Boolean = false,
+    ) : ChatEntry {
         override val key = "end_${summary.month}"
         override val topGap = BLOCK_GAP
     }
@@ -680,6 +735,8 @@ private fun buildChatEntries(
     suggestions: List<RecurringTransaction>,
     // Off for search results, where a running balance between months would mean nothing.
     showEndBalances: Boolean = true,
+    // Null keeps every month expanded (used for search results).
+    expandedMonths: Set<YearMonth>? = null,
 ): List<ChatEntry> {
     val zone = ZoneId.systemDefault()
     val entries = mutableListOf<ChatEntry>()
@@ -706,26 +763,31 @@ private fun buildChatEntries(
         lastEndBalance = summary.endBalanceCents
         var previousDay: LocalDate? = null
         val monthItems = itemsByMonth[month].orEmpty()
-        if (monthItems.isNotEmpty()) {
-            entries += ChatEntry.MonthStart(month, topGap = if (entries.isEmpty()) 0.dp else BLOCK_GAP)
+        val hasItems = monthItems.isNotEmpty()
+        val isExpanded = expandedMonths == null || month in expandedMonths
+        val collapsible = expandedMonths != null && hasItems
+        if (hasItems) {
+            entries += ChatEntry.MonthStart(month, topGap = if (entries.isEmpty()) 0.dp else BLOCK_GAP, collapsible = collapsible)
         }
-        monthItems.forEach { item ->
-            // Like a chat app: a centered date chip before the first entry of each day.
-            val day = Instant.ofEpochMilli(item.timestamp).atZone(zone).toLocalDate()
-            if (day != previousDay) {
-                // The first day of a month sits right under the month divider.
-                val gap = if (previousDay == null) BUBBLE_GAP else BLOCK_GAP
-                entries += ChatEntry.Day(item.timestamp, day, topGap = gap)
-                previousDay = day
-            }
-            entries +=
-                when (item) {
-                    is ChatItem.Saved -> ChatEntry.Bubble(item.transaction)
-                    is ChatItem.Suggested -> ChatEntry.Suggestion(item.rule)
+        if (isExpanded) {
+            monthItems.forEach { item ->
+                // Like a chat app: a centered date chip before the first entry of each day.
+                val day = Instant.ofEpochMilli(item.timestamp).atZone(zone).toLocalDate()
+                if (day != previousDay) {
+                    // The first day of a month sits right under the month divider.
+                    val gap = if (previousDay == null) BUBBLE_GAP else BLOCK_GAP
+                    entries += ChatEntry.Day(item.timestamp, day, topGap = gap)
+                    previousDay = day
                 }
+                entries +=
+                    when (item) {
+                        is ChatItem.Saved -> ChatEntry.Bubble(item.transaction)
+                        is ChatItem.Suggested -> ChatEntry.Suggestion(item.rule)
+                    }
+            }
         }
-        entries += ChatEntry.Totals(summary)
-        if (showEndBalances && index < months.lastIndex) entries += ChatEntry.EndBalance(summary)
+        entries += ChatEntry.Totals(summary, showDivider = isExpanded || !hasItems, collapsible = collapsible)
+        if (showEndBalances && index < months.lastIndex) entries += ChatEntry.EndBalance(summary, collapsible = collapsible)
     }
     return entries
 }
@@ -1147,9 +1209,40 @@ private sealed interface ChatItem {
 private fun MonthTotals(
     monthInCents: Long,
     monthOutCents: Long,
+    showDivider: Boolean = true,
+    onClick: (() -> Unit)? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SquiggleDivider(bleed = 16.dp)
+    val clickModifier =
+        if (onClick != null) {
+            Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+        } else {
+            Modifier
+        }
+    Column(modifier = clickModifier.fillMaxWidth()) {
+        AnimatedVisibility(
+            visible = showDivider,
+            enter =
+                expandVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                    expandFrom = Alignment.Bottom,
+                    clip = false,
+                ) + fadeIn(),
+            exit =
+                shrinkVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                    shrinkTowards = Alignment.Bottom,
+                    clip = false,
+                ) + fadeOut(),
+        ) {
+            Column {
+                SquiggleDivider(bleed = 16.dp)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
         Row(
             modifier =
                 Modifier
@@ -1174,9 +1267,22 @@ private fun MonthTotals(
 
 // Opens a month or period: a squiggle split around its name, each half reaching its screen edge.
 @Composable
-private fun PeriodStartDivider(label: String) {
+private fun PeriodStartDivider(
+    label: String,
+    onClick: (() -> Unit)? = null,
+) {
+    val clickModifier =
+        if (onClick != null) {
+            Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+        } else {
+            Modifier
+        }
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = clickModifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -1193,12 +1299,25 @@ private fun PeriodStartDivider(label: String) {
 
 // The gap between two months, holding the balance as it stood when the earlier one ended.
 @Composable
-private fun MonthEndBalance(summary: MonthSummary) {
+private fun MonthEndBalance(
+    summary: MonthSummary,
+    onClick: (() -> Unit)? = null,
+) {
     val monthName =
         summary.month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+    val clickModifier =
+        if (onClick != null) {
+            Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+        } else {
+            Modifier
+        }
     Column(
         modifier =
-            Modifier
+            clickModifier
                 .fillMaxWidth()
                 .padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
