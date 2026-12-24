@@ -1,5 +1,6 @@
 package com.sameerasw.balance.gumroad.data
 
+import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import kotlin.math.abs
@@ -13,6 +14,7 @@ object PayoutMatcher {
     // Banks can take a fee out of an incoming payout.
     private const val CLOSE_AMOUNT_FRACTION = 0.1
     private const val MAX_CANDIDATES = 5
+    private const val CATEGORY_NAME = "gumroad"
 
     fun autoLinks(
         payouts: List<GumroadPayout>,
@@ -33,6 +35,20 @@ object PayoutMatcher {
             .mapNotNull { (key, fits) ->
                 fits.singleOrNull()?.takeIf { claims[it.id] == 1 }?.let { key to it.id }
             }.toMap()
+    }
+
+    // The user's own Gumroad type, or else whichever one the newest linked deposit has.
+    fun categoryFor(
+        categories: List<Category>,
+        transactions: List<Transaction>,
+    ): Category? {
+        val depositTypes = categories.filter { it.type == TransactionType.DEPOSIT }
+        return depositTypes.firstOrNull { it.name.trim().equals(CATEGORY_NAME, ignoreCase = true) }
+            ?: depositTypes.firstOrNull { it.name.contains(CATEGORY_NAME, ignoreCase = true) }
+            ?: transactions
+                .filter { it.payoutKey != null && it.categoryId != null }
+                .maxByOrNull { it.timestamp }
+                ?.let { linked -> depositTypes.firstOrNull { it.id == linked.categoryId } }
     }
 
     fun candidates(

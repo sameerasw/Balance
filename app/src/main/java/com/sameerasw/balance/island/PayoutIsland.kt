@@ -82,7 +82,7 @@ fun PayoutIslandCard(
                 .padding(14.dp),
     ) {
         Icon(
-            painter = painterResource(R.drawable.rounded_shopping_bag_24),
+            painter = painterResource(R.drawable.ic_gumroad_glyph),
             contentDescription = null,
             tint = Color(host?.accent ?: 0xFFFFFFFF.toInt()),
             modifier = Modifier.size(28.dp),

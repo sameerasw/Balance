@@ -85,7 +85,7 @@ object BalanceIslandPayload {
 
         val payoutCard =
             state.payout?.takeIf { withCard }?.let { payout ->
-                bitmap(context, R.drawable.rounded_shopping_bag_24)?.let { assets[PAYOUT_ICON_ID] = it }
+                bitmap(context, R.drawable.ic_gumroad_glyph)?.let { assets[PAYOUT_ICON_ID] = it }
                 BriefCardPayload(
                     key = PAYOUT_KEY,
                     title = payout.amount,

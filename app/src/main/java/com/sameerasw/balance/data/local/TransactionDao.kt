@@ -38,6 +38,9 @@ interface TransactionDao {
     @Query("UPDATE transactions SET payout_key = :payoutKey WHERE id = :id")
     suspend fun setPayout(id: Long, payoutKey: String)
 
+    @Query("UPDATE transactions SET category_id = :categoryId WHERE id = :id AND category_id IS NULL")
+    suspend fun setCategoryIfMissing(id: Long, categoryId: Long)
+
     @Query("UPDATE transactions SET payout_key = NULL WHERE payout_key = :payoutKey")
     suspend fun clearPayout(payoutKey: String)
 

@@ -160,9 +160,10 @@ class GumroadRepository private constructor(private val context: Context) {
             val payouts = dao.payouts().map { it.toDomain() }
             if (payouts.isEmpty()) return@withTransaction
             val transactions = transactionDao.getAll().map { it.toDomain() }
-            PayoutMatcher.autoLinks(payouts, transactions, dao.dismissed().toSet()).forEach { (key, id) ->
-                transactionDao.setPayout(id, key)
-            }
+            val links = PayoutMatcher.autoLinks(payouts, transactions, dao.dismissed().toSet())
+            if (links.isEmpty()) return@withTransaction
+            val categoryId = payoutCategoryId()
+            links.forEach { (key, id) -> setPayout(id, key, categoryId) }
         }
 
     suspend fun link(
@@ -170,9 +171,25 @@ class GumroadRepository private constructor(private val context: Context) {
         transactionId: Long,
     ) = database.withTransaction {
         transactionDao.clearPayout(payoutKey)
-        transactionDao.setPayout(transactionId, payoutKey)
+        setPayout(transactionId, payoutKey, payoutCategoryId())
         dao.undismiss(payoutKey)
     }
+
+    private suspend fun setPayout(
+        transactionId: Long,
+        payoutKey: String,
+        categoryId: Long?,
+    ) {
+        transactionDao.setPayout(transactionId, payoutKey)
+        if (categoryId != null) transactionDao.setCategoryIfMissing(transactionId, categoryId)
+    }
+
+    private suspend fun payoutCategoryId(): Long? =
+        PayoutMatcher
+            .categoryFor(
+                categories = database.categoryDao().getAll().map { it.toDomain() },
+                transactions = transactionDao.getAll().map { it.toDomain() },
+            )?.id
 
     // Dismissed too, or linkMatches() would link it straight back
     suspend fun unlink(payoutKey: String) =
@@ -184,14 +201,13 @@ class GumroadRepository private constructor(private val context: Context) {
     suspend fun addDeposit(payout: GumroadPayout) =
         database.withTransaction {
             if (transactionDao.countForPayout(payout.key) > 0) return@withTransaction
-            val categoryId = transactionDao.getAll().firstOrNull { it.payoutKey != null }?.categoryId
             transactionDao.insert(
                 TransactionEntity(
                     type = TransactionType.DEPOSIT.name,
                     amountCents = payout.amountCents,
                     note = context.getString(R.string.gumroad_payout),
                     timestamp = payout.createdAt,
-                    categoryId = categoryId,
+                    categoryId = payoutCategoryId(),
                     payoutKey = payout.key,
                 ),
             )

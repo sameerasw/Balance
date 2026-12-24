@@ -18,6 +18,9 @@ interface CategoryDao {
     @Update
     suspend fun update(category: CategoryEntity)
 
+    @Query("SELECT * FROM categories ORDER BY sort_order ASC, id ASC")
+    suspend fun getAll(): List<CategoryEntity>
+
     @Query("SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories")
     suspend fun nextSortOrder(): Int
 

@@ -23,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
+import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.gumroad.data.GumroadPayout
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
@@ -37,6 +38,7 @@ import com.sameerasw.balance.utils.HapticUtil
 @Composable
 fun PayoutDetailsContent(
     payout: GumroadPayout,
+    category: Category?,
     fromPayoutsPage: Boolean,
     linkedDeposit: Transaction?,
     candidates: List<Transaction>,
@@ -52,17 +54,23 @@ fun PayoutDetailsContent(
                 .padding(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column {
-            Text(
-                text = stringResource(R.string.gumroad_payout),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = stringResource(payout.statusRes()),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            GumroadIcon(category = category, size = 56.dp)
+            Column {
+                Text(
+                    text = stringResource(R.string.gumroad_payout),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(payout.statusRes()),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         SharedAmount(

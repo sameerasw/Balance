@@ -1,5 +1,6 @@
 package com.sameerasw.balance.gumroad
 
+import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.data.GumroadPayout
@@ -119,6 +120,19 @@ class PayoutMatcherTest {
                 deposit(id = 4, timestamp = now - 20 * DAY, payoutKey = "p3"),
             )
         assertNull(PayoutMatcher.depositForSms(3_000_000, now + DAY, transactions))
+    }
+
+    @Test
+    fun prefersTheTypeNamedGumroad() {
+        val spending = Category(1, "Gumroad", TransactionType.WITHDRAWAL)
+        val sales = Category(2, "Gumroad sales", TransactionType.DEPOSIT)
+        val gumroad = Category(3, " gumroad ", TransactionType.DEPOSIT)
+        val income = Category(4, "Income", TransactionType.DEPOSIT)
+        val linked = listOf(deposit(payoutKey = "p1").copy(categoryId = 4))
+        assertEquals(gumroad, PayoutMatcher.categoryFor(listOf(spending, sales, gumroad, income), linked))
+        assertEquals(sales, PayoutMatcher.categoryFor(listOf(spending, sales, income), linked))
+        assertEquals(income, PayoutMatcher.categoryFor(listOf(spending, income), linked))
+        assertNull(PayoutMatcher.categoryFor(listOf(spending, income), emptyList()))
     }
 
     private companion object {

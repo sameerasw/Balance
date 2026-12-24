@@ -355,6 +355,7 @@ fun TransactionSheetHost(
                                 if (payout != null) {
                                     PayoutDetailsContent(
                                         payout = payout,
+                                        category = remember(categories, transactions) { PayoutMatcher.categoryFor(categories, transactions) },
                                         fromPayoutsPage = state.fromPayoutsPage,
                                         linkedDeposit = payoutState.linkedDeposits[payout.key],
                                         candidates = remember(payout, transactions) { PayoutMatcher.candidates(payout, transactions) },

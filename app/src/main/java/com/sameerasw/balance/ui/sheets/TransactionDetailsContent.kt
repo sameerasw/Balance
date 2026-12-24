@@ -176,7 +176,7 @@ fun TransactionDetailsContent(
             }
             if (payout != null) {
                 DetailRow(
-                    iconRes = R.drawable.rounded_shopping_bag_24,
+                    iconRes = R.drawable.ic_gumroad_glyph,
                     label = stringResource(R.string.gumroad_payout),
                     modifier =
                         Modifier.clickable {
