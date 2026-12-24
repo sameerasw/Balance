@@ -10,6 +10,7 @@ import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.island.sdk.BriefCardPayload
 import com.sameerasw.island.sdk.IslandAction
 import com.sameerasw.island.sdk.IslandActionType
+import com.sameerasw.island.sdk.IslandCardShape
 import com.sameerasw.island.sdk.IslandCellPayload
 import com.sameerasw.island.sdk.IslandExpandedPayload
 import com.sameerasw.island.sdk.IslandInteractionsPayload
@@ -27,12 +28,15 @@ class BalanceIslandContent(
 
 object BalanceIslandPayload {
     const val ITEM_KEY = "balance"
+    const val PAYOUT_KEY = "payout"
     const val OPTION_COMPACT = "compact"
 
     private const val PRIORITY = 58
     private const val ICON_ID = "balance"
     private const val ICON_SIZE_PX = 96
+    private const val PAYOUT_ICON_ID = "payout"
     private const val HEIGHT_DP = 360
+    private const val PAYOUT_HEIGHT_DP = 260
 
     fun build(
         context: Context,
@@ -79,10 +83,25 @@ object BalanceIslandPayload {
             drawsContent = true,
         )
 
+        val payoutCard =
+            state.payout?.takeIf { withCard }?.let { payout ->
+                bitmap(context, R.drawable.rounded_shopping_bag_24)?.let { assets[PAYOUT_ICON_ID] = it }
+                BriefCardPayload(
+                    key = PAYOUT_KEY,
+                    title = payout.amount,
+                    subtitle = context.getString(R.string.gumroad_payout),
+                    iconId = PAYOUT_ICON_ID.takeIf { it in assets },
+                    tone = IslandTone.ACCENT,
+                    pageHeightDp = PAYOUT_HEIGHT_DP,
+                    shape = IslandCardShape.SQUARE,
+                    drawsContent = true,
+                )
+            }
+
         return BalanceIslandContent(
             payload = IslandPayload(
                 items = listOf(item),
-                briefCards = listOfNotNull(card.takeIf { withCard }),
+                briefCards = listOfNotNull(card.takeIf { withCard }, payoutCard),
                 options = options,
             ),
             assets = assets,

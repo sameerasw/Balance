@@ -11,6 +11,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC, id DESC")
     fun observeAll(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions ORDER BY timestamp DESC, id DESC")
+    suspend fun getAll(): List<TransactionEntity>
+
     @Insert
     suspend fun insert(transaction: TransactionEntity): Long
 
@@ -28,6 +31,15 @@ interface TransactionDao {
             "AND amount_cents = :amountCents AND sms_balance_cents = :balanceCents",
     )
     suspend fun countSmsMatches(source: String, type: String, amountCents: Long, balanceCents: Long): Int
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE payout_key = :payoutKey")
+    suspend fun countForPayout(payoutKey: String): Int
+
+    @Query("UPDATE transactions SET payout_key = :payoutKey WHERE id = :id")
+    suspend fun setPayout(id: Long, payoutKey: String)
+
+    @Query("UPDATE transactions SET payout_key = NULL WHERE payout_key = :payoutKey")
+    suspend fun clearPayout(payoutKey: String)
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)

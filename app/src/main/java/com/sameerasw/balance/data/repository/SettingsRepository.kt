@@ -3,6 +3,7 @@ package com.sameerasw.balance.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import java.time.LocalDate
 
 class SettingsRepository(context: Context) {
     private val prefs: SharedPreferences =
@@ -76,6 +77,19 @@ class SettingsRepository(context: Context) {
         prefs.edit { putBoolean(KEY_ISLAND_COMPACT, enabled) }
     }
 
+    fun isGumroadGroupedByMonth(): Boolean = prefs.getBoolean(KEY_GUMROAD_GROUP_BY_MONTH, false)
+
+    fun setGumroadGroupedByMonth(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_GUMROAD_GROUP_BY_MONTH, enabled) }
+    }
+
+    fun gumroadStartDate(): LocalDate? =
+        prefs.getLong(KEY_GUMROAD_START_DATE, Long.MIN_VALUE).takeIf { it != Long.MIN_VALUE }?.let(LocalDate::ofEpochDay)
+
+    fun setGumroadStartDate(date: LocalDate?) {
+        prefs.edit { if (date == null) remove(KEY_GUMROAD_START_DATE) else putLong(KEY_GUMROAD_START_DATE, date.toEpochDay()) }
+    }
+
     companion object {
         private val DEFAULT_SMS_BANKS = setOf("boc")
         const val KEY_SMS_MONITOR_ENABLED = "sms_monitor_enabled"
@@ -90,5 +104,7 @@ class SettingsRepository(context: Context) {
         const val KEY_APP_LOCK = "app_lock"
         const val KEY_REMINDER_MINUTES = "reminder_minutes"
         const val KEY_ISLAND_COMPACT = "island_compact"
+        const val KEY_GUMROAD_GROUP_BY_MONTH = "gumroad_group_by_month"
+        const val KEY_GUMROAD_START_DATE = "gumroad_start_date"
     }
 }

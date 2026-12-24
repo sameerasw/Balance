@@ -28,7 +28,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -76,6 +75,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -108,6 +109,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -123,6 +125,9 @@ import com.sameerasw.balance.domain.model.RecurringTransaction
 import com.sameerasw.balance.domain.model.RepeatFrequency
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.gumroad.data.GumroadPayout
+import com.sameerasw.balance.gumroad.ui.GumroadFormat
+import com.sameerasw.balance.gumroad.ui.statusRes
 import com.sameerasw.balance.ui.components.ActivityCalendarCard
 import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.DayFlow
@@ -146,6 +151,8 @@ import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
 import com.sameerasw.balance.ui.sheets.avatarSurfaceKey
 import com.sameerasw.balance.ui.sheets.categoryHistoryTarget
 import com.sameerasw.balance.ui.sheets.labelRes
+import com.sameerasw.balance.ui.sheets.payoutKeyPrefix
+import com.sameerasw.balance.ui.sheets.payoutSurfaceKey
 import com.sameerasw.balance.ui.sheets.ruleKeyPrefix
 import com.sameerasw.balance.ui.sheets.sharedKeyPrefix
 import com.sameerasw.balance.ui.sheets.sheetRuleSurfaceKey
@@ -220,6 +227,7 @@ fun HomeScreen(
     monthSummaries: List<MonthSummary>,
     transactions: List<Transaction>,
     suggestions: List<RecurringTransaction>,
+    payouts: List<GumroadPayout>,
     recurringRules: List<RecurringTransaction>,
     categories: List<Category>,
     showTime: Boolean,
@@ -227,6 +235,7 @@ fun HomeScreen(
     onTransactionClick: (Transaction) -> Unit,
     onTransactionLongClick: (Transaction) -> Unit,
     onSuggestionClick: (RecurringTransaction) -> Unit,
+    onPayoutClick: (GumroadPayout) -> Unit,
     onAvatarClick: (Transaction) -> Unit,
     isSubscriptionsView: Boolean,
     // Null when not searching; otherwise the text typed so far (empty right after opening search).
@@ -234,6 +243,7 @@ fun HomeScreen(
     onSearchQueryChange: (String) -> Unit,
     subscriptionFrequency: RepeatFrequency,
     onSubscriptionFrequencyChange: (RepeatFrequency) -> Unit,
+    onDatePickerOpenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -247,20 +257,22 @@ fun HomeScreen(
         if (searchQuery == null) searchTokens = emptyList()
     }
     val pickedTokens = searchTokens.map { it.first }
-    var expandedMonths by remember { mutableStateOf(setOf(YearMonth.now())) }
+    // Months from this one on start expanded, earlier ones collapsed; this holds the exceptions.
+    var toggledMonths by rememberSaveable { mutableStateOf(emptySet<YearMonth>()) }
+    val isMonthExpanded: (YearMonth) -> Boolean = { month -> (month >= YearMonth.now()) != (month in toggledMonths) }
     var pendingJumpDate by remember { mutableStateOf<LocalDate?>(null) }
     val toggleMonth: (YearMonth) -> Unit = { month ->
         HapticUtil.performUIHaptic(view)
-        expandedMonths = if (month in expandedMonths) expandedMonths - month else expandedMonths + month
+        toggledMonths = if (month in toggledMonths) toggledMonths - month else toggledMonths + month
     }
     val entries =
-        remember(transactions, monthSummaries, suggestions, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, searchTokens, categories, expandedMonths) {
+        remember(transactions, monthSummaries, suggestions, payouts, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, searchTokens, categories, toggledMonths) {
             if (searchQuery != null) {
                 buildSearchEntries(transactions, categories, searchQuery, pickedTokens)
             } else if (isSubscriptionsView) {
                 buildSubscriptionEntries(transactions, recurringRules, suggestions, subscriptionFrequency)
             } else {
-                buildChatEntries(transactions, monthSummaries, suggestions, expandedMonths = expandedMonths)
+                buildChatEntries(transactions, monthSummaries, suggestions, payouts, isMonthExpanded = isMonthExpanded)
             }
         }
     // Money moved each day, for tinting the jump-to-date calendar.
@@ -292,6 +304,8 @@ fun HomeScreen(
     }
     // The tapped chip's day while the jump-to-date picker is open; the chip morphs into the picker.
     var jumpFrom by remember { mutableStateOf<LocalDate?>(null) }
+    val currentOnDatePickerOpenChange by rememberUpdatedState(onDatePickerOpenChange)
+    LaunchedEffect(jumpFrom != null) { currentOnDatePickerOpenChange(jumpFrom != null) }
     val jumpTransition = updateTransition(jumpFrom, label = "jump_to_date")
     val topInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp
     // The header's text is centered with empty space below it, so only part of the FAB's height
@@ -429,6 +443,13 @@ fun HomeScreen(
                                 onClick = { onSuggestionClick(entry.rule) },
                             )
 
+                        is ChatEntry.Payout ->
+                            PayoutBubble(
+                                payout = entry.payout,
+                                sheetTransition = sheetTransition,
+                                onClick = { onPayoutClick(entry.payout) },
+                            )
+
                         is ChatEntry.Bubble ->
                             TransactionBubble(
                                 transaction = entry.transaction,
@@ -513,7 +534,9 @@ fun HomeScreen(
                 onPick = { target ->
                     jumpFrom = null
                     val targetMonth = YearMonth.from(target)
-                    if (targetMonth !in expandedMonths) expandedMonths = expandedMonths + targetMonth
+                    if (!isMonthExpanded(targetMonth)) {
+                        toggledMonths = if (targetMonth in toggledMonths) toggledMonths - targetMonth else toggledMonths + targetMonth
+                    }
                     pendingJumpDate = target
                 },
                 modifier = cardModifier,
@@ -709,6 +732,11 @@ private sealed interface ChatEntry {
         override val topGap = BUBBLE_GAP
     }
 
+    data class Payout(val payout: GumroadPayout) : ChatEntry {
+        override val key = "payout_${payout.key}"
+        override val topGap = BUBBLE_GAP
+    }
+
     data class Totals(
         val summary: MonthSummary,
         val showDivider: Boolean = true,
@@ -733,22 +761,23 @@ private fun buildChatEntries(
     transactions: List<Transaction>,
     monthSummaries: List<MonthSummary>,
     suggestions: List<RecurringTransaction>,
+    payouts: List<GumroadPayout> = emptyList(),
     // Off for search results, where a running balance between months would mean nothing.
     showEndBalances: Boolean = true,
     // Null keeps every month expanded (used for search results).
-    expandedMonths: Set<YearMonth>? = null,
+    isMonthExpanded: ((YearMonth) -> Boolean)? = null,
 ): List<ChatEntry> {
     val zone = ZoneId.systemDefault()
     val entries = mutableListOf<ChatEntry>()
-    if (transactions.isEmpty() && suggestions.isEmpty()) {
+    if (transactions.isEmpty() && suggestions.isEmpty() && payouts.isEmpty()) {
         entries += ChatEntry.Empty(R.drawable.rounded_history_24, R.string.home_empty_title, R.string.home_empty_desc)
     }
 
     fun monthOf(timestamp: Long) = YearMonth.from(Instant.ofEpochMilli(timestamp).atZone(zone))
 
-    // Real transactions and suggested repeats share the timeline, oldest first like a chat.
+    // Real transactions, suggested repeats and payouts share the timeline, oldest first like a chat.
     val items =
-        (transactions.map { ChatItem.Saved(it) } + suggestions.map { ChatItem.Suggested(it) })
+        (transactions.map { ChatItem.Saved(it) } + suggestions.map { ChatItem.Suggested(it) } + payouts.map { ChatItem.Payout(it) })
             .sortedWith(compareBy<ChatItem> { it.timestamp }.thenBy { it.isSuggestion })
     val itemsByMonth = items.groupBy { monthOf(it.timestamp) }
 
@@ -764,8 +793,8 @@ private fun buildChatEntries(
         var previousDay: LocalDate? = null
         val monthItems = itemsByMonth[month].orEmpty()
         val hasItems = monthItems.isNotEmpty()
-        val isExpanded = expandedMonths == null || month in expandedMonths
-        val collapsible = expandedMonths != null && hasItems
+        val isExpanded = isMonthExpanded == null || isMonthExpanded(month)
+        val collapsible = isMonthExpanded != null && hasItems
         if (hasItems) {
             entries += ChatEntry.MonthStart(month, topGap = if (entries.isEmpty()) 0.dp else BLOCK_GAP, collapsible = collapsible)
         }
@@ -783,6 +812,7 @@ private fun buildChatEntries(
                     when (item) {
                         is ChatItem.Saved -> ChatEntry.Bubble(item.transaction)
                         is ChatItem.Suggested -> ChatEntry.Suggestion(item.rule)
+                        is ChatItem.Payout -> ChatEntry.Payout(item.payout)
                     }
             }
         }
@@ -1116,6 +1146,7 @@ private fun buildSubscriptionEntries(
                     when (item) {
                         is ChatItem.Saved -> ChatEntry.Bubble(item.transaction)
                         is ChatItem.Suggested -> ChatEntry.Suggestion(item.rule)
+                        is ChatItem.Payout -> ChatEntry.Payout(item.payout)
                     }
             }
             // Suggestions aren't confirmed yet, so only saved ones are counted.
@@ -1199,6 +1230,11 @@ private sealed interface ChatItem {
 
     data class Suggested(val rule: RecurringTransaction) : ChatItem {
         override val timestamp = rule.nextDueAt
+        override val isSuggestion = true
+    }
+
+    data class Payout(val payout: GumroadPayout) : ChatItem {
+        override val timestamp = payout.createdAt
         override val isSuggestion = true
     }
 }
@@ -1422,7 +1458,8 @@ fun TransactionBubble(
                     val title = if (usesNoteAsTitle) transaction.note else category?.name
                     val hasTitle = category != null && !title.isNullOrBlank()
                     val isSms = transaction.isFromSms
-                    if (hasTitle || isScheduled || isSms) {
+                    val isPayout = transaction.payoutKey != null
+                    if (hasTitle || isScheduled || isSms || isPayout) {
                         // The repeat icon sits on the title's free side, away from the aligned edge.
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1438,6 +1475,7 @@ fun TransactionBubble(
                                     maxLines = 1,
                                 )
                             }
+                            if (isPayout) PayoutIcon()
                             if (isSms && isDeposit) SmsIcon()
                             if (isScheduled && isDeposit) ScheduledIcon()
                         }
@@ -1493,8 +1531,7 @@ fun TransactionBubble(
     }
 }
 
-// A repeat that's coming up (or due) but not confirmed: laid out like a bubble on its side, with a
-// dashed outline and no fill so it reads as a suggestion. Tapping it opens Confirm / Stop.
+// A repeat that's coming up (or due) but not confirmed. Tapping it opens Confirm / Stop.
 @Composable
 fun SuggestedBubble(
     rule: RecurringTransaction,
@@ -1503,8 +1540,62 @@ fun SuggestedBubble(
     onClick: () -> Unit,
     sheetTransition: Transition<TransactionSheetTarget?>? = null,
 ) {
+    DashedBubble(
+        isDeposit = rule.type == TransactionType.DEPOSIT,
+        title =
+            when {
+                category != null && !category.isCustom -> category.name
+                rule.note.isNotBlank() -> rule.note
+                else -> null
+            },
+        digits = FormatUtil.formatAmount(rule.amountCents),
+        caption = stringResource(R.string.repeat_suggestion, stringResource(rule.frequency.labelRes())),
+        keyPrefix = ruleKeyPrefix(rule.id),
+        surfaceKey = sheetRuleSurfaceKey(rule.id),
+        isShownIn = { it?.ruleId == rule.id },
+        time = rule.nextDueAt.takeIf { showTime },
+        avatar = { TransactionAvatar(category) },
+        onClick = onClick,
+        sheetTransition = sheetTransition,
+    )
+}
+
+@Composable
+private fun PayoutBubble(
+    payout: GumroadPayout,
+    onClick: () -> Unit,
+    sheetTransition: Transition<TransactionSheetTarget?>?,
+) {
+    DashedBubble(
+        isDeposit = true,
+        title = stringResource(R.string.gumroad_payout),
+        digits = GumroadFormat.timelineAmount(payout),
+        caption = stringResource(if (payout.isCompleted) R.string.gumroad_not_linked else payout.statusRes()),
+        keyPrefix = payoutKeyPrefix(payout.key),
+        surfaceKey = payoutSurfaceKey(payout.key, fromPayoutsPage = false),
+        isShownIn = { it?.payoutKey == payout.key && !it.fromPayoutsPage },
+        time = null,
+        avatar = { GumroadAvatar() },
+        onClick = onClick,
+        sheetTransition = sheetTransition,
+    )
+}
+
+@Composable
+private fun DashedBubble(
+    isDeposit: Boolean,
+    title: String?,
+    digits: String,
+    caption: String,
+    keyPrefix: String,
+    surfaceKey: String,
+    isShownIn: (TransactionSheetTarget?) -> Boolean,
+    time: Long?,
+    avatar: @Composable () -> Unit,
+    onClick: () -> Unit,
+    sheetTransition: Transition<TransactionSheetTarget?>?,
+) {
     val view = LocalView.current
-    val isDeposit = rule.type == TransactionType.DEPOSIT
     val shape =
         if (isDeposit) {
             RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 24.dp, bottomStart = 6.dp)
@@ -1515,16 +1606,8 @@ fun SuggestedBubble(
     val mutedAmount = amountColor(isDeposit).copy(alpha = 0.7f)
     val sheetColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val touch = rememberTouchDown()
-    val isInSheet =
-        sheetTransition != null &&
-            (sheetTransition.currentState?.ruleId == rule.id || sheetTransition.targetState?.ruleId == rule.id)
+    val isInSheet = sheetTransition != null && (isShownIn(sheetTransition.currentState) || isShownIn(sheetTransition.targetState))
     val usesSharedAmount = isInSheet || touch.isDown
-    val title =
-        when {
-            category != null && !category.isCustom -> category.name
-            rule.note.isNotBlank() -> rule.note
-            else -> null
-        }
 
     val bubble: @Composable (Modifier) -> Unit = { surfaceModifier ->
         Column(
@@ -1555,16 +1638,16 @@ fun SuggestedBubble(
             // Always the per-digit layout, so the amount never shifts when sharing switches on or off
             // around a morph; only the shared modifiers come and go.
             SharedAmount(
-                keyPrefix = ruleKeyPrefix(rule.id),
+                keyPrefix = keyPrefix,
                 sign = if (isDeposit) "+" else "−",
-                digits = FormatUtil.formatAmount(rule.amountCents),
+                digits = digits,
                 signColor = mutedAmount,
                 digitsColor = mutedAmount,
                 style = amountStyle,
                 isShared = usesSharedAmount,
             )
             Text(
-                text = stringResource(R.string.repeat_suggestion, stringResource(rule.frequency.labelRes())),
+                text = caption,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1582,33 +1665,33 @@ fun SuggestedBubble(
         horizontalArrangement = Arrangement.spacedBy(8.dp, if (isDeposit) Alignment.Start else Alignment.End),
         verticalAlignment = Alignment.Bottom,
     ) {
-        if (isDeposit) Box(modifier = Modifier.alpha(0.6f)) { TransactionAvatar(category) }
-        if (!isDeposit && showTime) TransactionTime(rule.nextDueAt)
+        if (isDeposit) Box(modifier = Modifier.alpha(0.6f)) { avatar() }
+        if (!isDeposit && time != null) TransactionTime(time)
 
         if (sheetTransition == null) {
             bubble(Modifier.weight(1f, fill = false))
         } else {
             Box(modifier = Modifier.weight(1f, fill = false)) {
-                // Same hide-and-morph as a real bubble, keyed by the rule.
+                // Same hide-and-morph as a real bubble.
                 if (isInSheet) {
                     CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides null) {
                         bubble(Modifier.alpha(0f))
                     }
                 }
                 sheetTransition.AnimatedVisibility(
-                    visible = { it?.ruleId != rule.id },
+                    visible = { !isShownIn(it) },
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
                     CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
-                        bubble(Modifier.sheetSharedContainer(sheetRuleSurfaceKey(rule.id), shape))
+                        bubble(Modifier.sheetSharedContainer(surfaceKey, shape))
                     }
                 }
             }
         }
 
-        if (isDeposit && showTime) TransactionTime(rule.nextDueAt)
-        if (!isDeposit) Box(modifier = Modifier.alpha(0.6f)) { TransactionAvatar(category) }
+        if (isDeposit && time != null) TransactionTime(time)
+        if (!isDeposit) Box(modifier = Modifier.alpha(0.6f)) { avatar() }
     }
 }
 
@@ -1697,6 +1780,16 @@ private fun SmsIcon() {
     )
 }
 
+@Composable
+private fun PayoutIcon() {
+    Icon(
+        painter = painterResource(id = R.drawable.rounded_shopping_bag_24),
+        contentDescription = stringResource(R.string.gumroad_payout),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+    )
+}
+
 // Sits beside the bubble on the side away from the avatar, bottom-aligned like a chat timestamp.
 @Composable
 private fun TransactionTime(timestamp: Long) {
@@ -1777,6 +1870,24 @@ private fun UnknownAvatar() {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun GumroadAvatar() {
+    Box(
+        modifier =
+            Modifier
+                .size(AVATAR_SIZE)
+                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(id = R.drawable.rounded_shopping_bag_24),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(22.dp),
         )
     }
 }

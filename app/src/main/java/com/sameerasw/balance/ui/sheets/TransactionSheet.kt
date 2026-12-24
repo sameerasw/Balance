@@ -72,6 +72,9 @@ import com.sameerasw.balance.domain.model.RepeatFrequency
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.gumroad.data.GumroadPayout
+import com.sameerasw.balance.gumroad.data.PayoutMatcher
+import com.sameerasw.balance.gumroad.ui.PayoutDetailsContent
 import com.sameerasw.balance.ui.components.FloatingSheetDefaults
 import com.sameerasw.balance.ui.components.floatingSheetPadding
 import com.sameerasw.balance.ui.components.rememberFloatingSheetShape
@@ -100,7 +103,20 @@ data class TransactionSheetTarget(
     // For HISTORY: the type whose transactions are listed, and the bubble whose avatar opened it.
     val categoryId: Long? = null,
     val sourceTransactionId: Long? = null,
+    val payoutKey: String? = null,
+    val fromPayoutsPage: Boolean = false,
 )
+
+fun payoutTarget(
+    payoutKey: String,
+    fromPayoutsPage: Boolean,
+): TransactionSheetTarget =
+    TransactionSheetTarget(
+        transactionId = null,
+        mode = TransactionSheetMode.DETAILS,
+        payoutKey = payoutKey,
+        fromPayoutsPage = fromPayoutsPage,
+    )
 
 fun categoryHistoryTarget(transaction: Transaction): TransactionSheetTarget =
     TransactionSheetTarget(
@@ -129,6 +145,16 @@ val SummarySheetTarget = TransactionSheetTarget(transactionId = null, mode = Tra
 val TransactionSheetTarget?.opensFromMenuButton: Boolean
     get() = this?.mode == TransactionSheetMode.MENU || this?.mode == TransactionSheetMode.SUMMARY
 
+class PayoutSheetState(
+    val payouts: List<GumroadPayout>,
+    val linkedDeposits: Map<String, Transaction>,
+    val onLink: (GumroadPayout, Transaction) -> Unit,
+    val onUnlink: (GumroadPayout) -> Unit,
+    val onAddDeposit: (GumroadPayout) -> Unit,
+    val onShowPayout: (GumroadPayout) -> Unit,
+    val onShowDeposit: (Transaction) -> Unit,
+)
+
 // The transaction sheet, drawn in the main window rather than as a dialog so it can share elements
 // with Home: driven by the same transition as the bubbles, the tapped bubble (or the FAB, for a new
 // transaction) morphs into the sheet, its amount digits travel into place, and closing reverses it.
@@ -139,6 +165,7 @@ fun TransactionSheetHost(
     transactions: List<Transaction>,
     recurringRules: List<RecurringTransaction>,
     categories: List<Category>,
+    payoutState: PayoutSheetState,
     balanceCents: Long,
     balanceAfter: (Transaction) -> Long,
     onTargetChange: (TransactionSheetTarget?) -> Unit,
@@ -263,6 +290,7 @@ fun TransactionSheetHost(
                             shown.opensFromMenuButton -> SHEET_MENU_SURFACE_KEY
                             shown.mode == TransactionSheetMode.HISTORY -> avatarSurfaceKey(shown.sourceTransactionId)
                             shown.ruleId != null -> sheetRuleSurfaceKey(shown.ruleId)
+                            shown.payoutKey != null -> payoutSurfaceKey(shown.payoutKey, shown.fromPayoutsPage)
                             else -> sheetSurfaceKey(shown.transactionId)
                         },
                     maxHeight = maxSheetHeight,
@@ -285,7 +313,7 @@ fun TransactionSheetHost(
                                     },
                                 )
                         },
-                        contentKey = { it?.let { state -> "${state.transactionId}_${state.ruleId}_${state.categoryId}_${state.mode}" } },
+                        contentKey = { it?.let { state -> "${state.transactionId}_${state.ruleId}_${state.categoryId}_${state.payoutKey}_${state.mode}" } },
                     ) { state ->
                         if (state == null) return@AnimatedContent
                         val transaction = state.transactionId?.let { id -> transactions.firstOrNull { it.id == id } }
@@ -322,6 +350,29 @@ fun TransactionSheetHost(
                                     categories = categories,
                                     recurringRules = recurringRules,
                                 )
+                            } else if (state.payoutKey != null) {
+                                val payout = payoutState.payouts.firstOrNull { it.key == state.payoutKey }
+                                if (payout != null) {
+                                    PayoutDetailsContent(
+                                        payout = payout,
+                                        fromPayoutsPage = state.fromPayoutsPage,
+                                        linkedDeposit = payoutState.linkedDeposits[payout.key],
+                                        candidates = remember(payout, transactions) { PayoutMatcher.candidates(payout, transactions) },
+                                        onShowDeposit = payoutState.onShowDeposit,
+                                        onLink = {
+                                            onTargetChange(null)
+                                            payoutState.onLink(payout, it)
+                                        },
+                                        onUnlink = {
+                                            onTargetChange(null)
+                                            payoutState.onUnlink(payout)
+                                        },
+                                        onAddDeposit = {
+                                            onTargetChange(null)
+                                            payoutState.onAddDeposit(payout)
+                                        },
+                                    )
+                                }
                             } else if (state.ruleId != null) {
                                 // Gone once stopped; the sheet is closing by then.
                                 if (rule != null && state.mode == TransactionSheetMode.EDIT) {
@@ -370,6 +421,8 @@ fun TransactionSheetHost(
                                     transaction = transaction,
                                     category = transaction.categoryId?.let { id -> categories.firstOrNull { it.id == id } },
                                     balanceAfterCents = balanceAfter(transaction),
+                                    payout = transaction.payoutKey?.let { key -> payoutState.payouts.firstOrNull { it.key == key } },
+                                    onShowPayout = payoutState.onShowPayout,
                                     onEdit = {
                                         onStartEditing(transaction)
                                         onTargetChange(state.copy(mode = TransactionSheetMode.EDIT, returnsToDetails = true))

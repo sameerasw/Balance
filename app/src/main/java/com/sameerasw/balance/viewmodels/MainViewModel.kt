@@ -295,6 +295,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     note = note,
                     categoryId = categoryId,
                     timestamp = at,
+                    payoutKey = original.payoutKey.takeIf { type == TransactionType.DEPOSIT },
                 ),
             )
             // This transaction is the first occurrence; later ones show up as suggestions.

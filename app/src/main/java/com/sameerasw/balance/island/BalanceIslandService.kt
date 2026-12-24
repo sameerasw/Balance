@@ -10,6 +10,8 @@ import com.sameerasw.balance.data.repository.CategoryRepository
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.gumroad.data.GumroadException
+import com.sameerasw.balance.gumroad.data.GumroadRepository
 import com.sameerasw.balance.widget.BalanceWidget
 import com.sameerasw.island.sdk.HostInfo
 import com.sameerasw.island.sdk.IslandCardShape
@@ -24,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -48,13 +51,24 @@ class BalanceIslandService : ComposeIslandProviderService() {
         showCompact.value = SettingsRepository(applicationContext).isIslandCompactEnabled()
         val txRepo = TransactionRepository(applicationContext)
         val catRepo = CategoryRepository(applicationContext)
+        val gumroadRepo = GumroadRepository.getInstance(applicationContext)
 
         publisher = scope.launch {
+            launch {
+                while (true) {
+                    try {
+                        gumroadRepo.sync()
+                    } catch (_: GumroadException) {
+                    }
+                    delay(GumroadRepository.SYNC_INTERVAL_MS)
+                }
+            }
             combine(
                 txRepo.observeTransactions(),
                 catRepo.observeCategories(),
                 showCompact,
-            ) { transactions, categories, compact ->
+                gumroadRepo.observePayouts(),
+            ) { transactions, categories, compact, payouts ->
                 val zone = ZoneId.systemDefault()
                 val currentMonth = YearMonth.now(zone)
                 var monthIn = 0L
@@ -78,6 +92,7 @@ class BalanceIslandService : ComposeIslandProviderService() {
                     recentTransactions = transactions.take(3),
                     categoriesById = categories.associateBy { it.id },
                     showCompact = compact,
+                    payout = PayoutIslandState.from(payouts),
                 )
             }.distinctUntilChanged().collect { next ->
                 state.value = next
@@ -106,11 +121,30 @@ class BalanceIslandService : ComposeIslandProviderService() {
     override fun hasExpandedContent(itemKey: String): Boolean =
         itemKey == BalanceIslandPayload.ITEM_KEY ||
             itemKey == IslandSurfaceKey.brief(BalanceIslandPayload.ITEM_KEY) ||
+            itemKey == IslandSurfaceKey.brief(BalanceIslandPayload.PAYOUT_KEY) ||
             IslandSurfaceKey.isCard(itemKey)
 
     @Composable
     override fun ExpandedContent(itemKey: String) {
         val current by state.collectAsState()
+        if (isPayout(itemKey)) {
+            val payout = current.payout ?: return
+            if (IslandSurfaceKey.isCard(itemKey)) {
+                PayoutIslandCard(state = payout, host = hostInfoState.value, onSnapshot = { host?.snapshot(itemKey, it) })
+            } else {
+                PayoutIslandDetail(
+                    state = payout,
+                    host = hostInfoState.value,
+                    onOpenApp = {
+                        pendingOpenPayouts.value = true
+                        host?.openApp(itemKey)
+                    },
+                    onHeight = { host?.resize(itemKey, it) },
+                    onSnapshot = { host?.snapshot(itemKey, it) },
+                )
+            }
+            return
+        }
         if (IslandSurfaceKey.isCard(itemKey)) {
             BalanceIslandCard(
                 state = current,
@@ -132,6 +166,10 @@ class BalanceIslandService : ComposeIslandProviderService() {
         )
     }
 
+    private fun isPayout(itemKey: String): Boolean =
+        itemKey == IslandSurfaceKey.brief(BalanceIslandPayload.PAYOUT_KEY) ||
+            (IslandSurfaceKey.isCard(itemKey) && IslandSurfaceKey.cardKey(itemKey) == BalanceIslandPayload.PAYOUT_KEY)
+
     private fun launchNewTransaction(
         type: TransactionType,
         itemKey: String,
@@ -142,5 +180,6 @@ class BalanceIslandService : ComposeIslandProviderService() {
 
     companion object {
         val pendingNewTransactionType = mutableStateOf<TransactionType?>(null)
+        val pendingOpenPayouts = mutableStateOf(false)
     }
 }

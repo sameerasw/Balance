@@ -98,3 +98,27 @@ val MIGRATION_7_8 =
             db.execSQL("ALTER TABLE `transactions` ADD COLUMN `sms_balance_cents` INTEGER")
         }
     }
+
+// v9: Gumroad payouts, and the deposit each one arrived as.
+val MIGRATION_8_9 =
+    object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `transactions` ADD COLUMN `payout_key` TEXT")
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `gumroad_payouts` (" +
+                    "`payout_key` TEXT NOT NULL, " +
+                    "`amount_cents` INTEGER NOT NULL, " +
+                    "`currency` TEXT NOT NULL, " +
+                    "`status` TEXT NOT NULL, " +
+                    "`created_at` INTEGER NOT NULL, " +
+                    "`processed_at` INTEGER, " +
+                    "`processor` TEXT, " +
+                    "`destination` TEXT, " +
+                    "`is_upcoming` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`payout_key`))",
+            )
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `gumroad_dismissed_payouts` (`payout_key` TEXT NOT NULL, PRIMARY KEY(`payout_key`))",
+            )
+        }
+    }

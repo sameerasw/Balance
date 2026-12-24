@@ -14,6 +14,7 @@ data class Transaction(
     val categoryId: Long? = null,
     val source: String? = null,
     val smsBalanceCents: Long? = null,
+    val payoutKey: String? = null,
 ) {
     val signedAmountCents: Long
         get() = if (type == TransactionType.DEPOSIT) amountCents else -amountCents

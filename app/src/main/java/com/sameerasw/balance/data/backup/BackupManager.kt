@@ -6,6 +6,7 @@ import android.util.Base64
 import androidx.room.withTransaction
 import com.sameerasw.balance.data.local.BalanceDatabase
 import com.sameerasw.balance.data.local.CategoryEntity
+import com.sameerasw.balance.data.local.DismissedPayoutEntity
 import com.sameerasw.balance.data.local.RecurringTransactionEntity
 import com.sameerasw.balance.data.local.TransactionEntity
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +45,7 @@ object BackupManager {
                     .put("categories", JSONArray(categories.map { it.toJson() }))
                     .put("transactions", JSONArray(transactions.map { it.toJson() }))
                     .put("recurring", JSONArray(rules.map { it.toJson() }))
+                    .put("dismissedPayouts", JSONArray(dao.dismissedPayouts()))
 
             context.contentResolver.openOutputStream(target, "wt")?.use { stream ->
                 stream.write(json.toString().toByteArray())
@@ -66,6 +68,9 @@ object BackupManager {
             val transactions = json.getJSONArray("transactions").objects().map { transactionFrom(it) }
             val rules = json.getJSONArray("recurring").objects().map { ruleFrom(it) }
 
+            val dismissedPayouts =
+                json.optJSONArray("dismissedPayouts")?.let { keys -> (0 until keys.length()).map { DismissedPayoutEntity(keys.getString(it)) } }.orEmpty()
+
             val database = BalanceDatabase.getInstance(context)
             val dao = database.backupDao()
             database.withTransaction {
@@ -73,9 +78,11 @@ object BackupManager {
                 dao.deleteRecurringTransactions()
                 dao.deleteTransactions()
                 dao.deleteCategories()
+                dao.deleteDismissedPayouts()
                 dao.insertCategories(categories)
                 dao.insertTransactions(transactions)
                 dao.insertRecurringTransactions(rules)
+                dao.insertDismissedPayouts(dismissedPayouts)
             }
             Counts(categories.size, transactions.size, rules.size)
         }
@@ -133,6 +140,7 @@ object BackupManager {
             .put("categoryId", categoryId ?: JSONObject.NULL)
             .put("source", source ?: JSONObject.NULL)
             .put("smsBalanceCents", smsBalanceCents ?: JSONObject.NULL)
+            .put("payoutKey", payoutKey ?: JSONObject.NULL)
 
     private fun transactionFrom(json: JSONObject): TransactionEntity =
         TransactionEntity(
@@ -144,6 +152,7 @@ object BackupManager {
             categoryId = json.optLongOrNull("categoryId"),
             source = json.optStringOrNull("source"),
             smsBalanceCents = json.optLongOrNull("smsBalanceCents"),
+            payoutKey = json.optStringOrNull("payoutKey"),
         )
 
     private fun RecurringTransactionEntity.toJson(): JSONObject =

@@ -53,6 +53,7 @@ import com.sameerasw.balance.data.backup.BackupManager
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.gumroad.ui.GumroadSettings
 import com.sameerasw.balance.reminders.DailyReminder
 import com.sameerasw.balance.sms.SmsBank
 import com.sameerasw.balance.sms.SmsMonitorService
@@ -291,6 +292,8 @@ fun SettingsScreen(
                     )
                 }
             }
+
+            GumroadSettings()
 
             SectionLabel(stringResource(R.string.settings_section_appearance))
 

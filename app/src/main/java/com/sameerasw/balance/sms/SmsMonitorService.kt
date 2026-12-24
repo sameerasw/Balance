@@ -14,6 +14,8 @@ import com.sameerasw.balance.data.local.BalanceDatabase
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
 import com.sameerasw.balance.domain.model.Transaction
+import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.gumroad.data.GumroadRepository
 import com.sameerasw.balance.widget.BalanceWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,13 +58,20 @@ class SmsMonitorService : NotificationListenerService() {
             if (dao.countSmsMatches(Transaction.SOURCE_SMS, sms.type.name, sms.amountCents, sms.balanceCents) > 0) {
                 return@withLock
             }
-            TransactionRepository(this).addSmsTransaction(
-                type = sms.type,
-                amountCents = sms.amountCents,
-                note = "",
-                balanceCents = sms.balanceCents,
-                timestamp = postedAt,
-            )
+            val transactions = TransactionRepository(this)
+            val isPayoutDeposit =
+                sms.type == TransactionType.DEPOSIT &&
+                    transactions.mergeSmsIntoPayoutDeposit(sms.amountCents, sms.balanceCents, postedAt)
+            if (!isPayoutDeposit) {
+                transactions.addSmsTransaction(
+                    type = sms.type,
+                    amountCents = sms.amountCents,
+                    note = "",
+                    balanceCents = sms.balanceCents,
+                    timestamp = postedAt,
+                )
+                GumroadRepository.getInstance(this).linkMatches()
+            }
             BalanceWidget().updateAll(this)
         }
 

@@ -10,4 +10,5 @@ data class BalanceIslandState(
     val recentTransactions: List<Transaction> = emptyList(),
     val categoriesById: Map<Long, Category> = emptyMap(),
     val showCompact: Boolean = false,
+    val payout: PayoutIslandState? = null,
 )

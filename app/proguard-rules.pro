@@ -17,3 +17,12 @@
 -keepclassmembers class * extends androidx.lifecycle.ViewModel {
     public <init>(...);
 }
+
+# Gumroad responses are filled in by Gson from their field names
+-keep class com.sameerasw.balance.gumroad.data.api.** { *; }
+
+# Retrofit 2.9 doesn't ship these for R8 full mode
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations
+-keep,allowobfuscation,allowshrinking interface retrofit2.Call
+-keep,allowobfuscation,allowshrinking class retrofit2.Response
+-keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation

@@ -100,6 +100,14 @@ fun ruleKeyPrefix(ruleId: Long): String = "rule_$ruleId"
 
 fun sheetRuleSurfaceKey(ruleId: Long): String = "surface_${ruleKeyPrefix(ruleId)}"
 
+fun payoutKeyPrefix(payoutKey: String): String = "payout_$payoutKey"
+
+// The timeline and the payouts page can both show a payout at once, so each has its own surface.
+fun payoutSurfaceKey(
+    payoutKey: String,
+    fromPayoutsPage: Boolean,
+): String = "surface_${if (fromPayoutsPage) "page_" else ""}${payoutKeyPrefix(payoutKey)}"
+
 const val SHEET_MENU_SURFACE_KEY = "surface_menu"
 
 // A type's history sheet grows out of the avatar that was tapped, on one particular bubble.

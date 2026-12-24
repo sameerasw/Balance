@@ -16,6 +16,9 @@ interface BackupDao {
     @Query("SELECT * FROM recurring_transactions")
     suspend fun recurringTransactions(): List<RecurringTransactionEntity>
 
+    @Query("SELECT payout_key FROM gumroad_dismissed_payouts")
+    suspend fun dismissedPayouts(): List<String>
+
     @Query("DELETE FROM categories")
     suspend fun deleteCategories()
 
@@ -25,6 +28,9 @@ interface BackupDao {
     @Query("DELETE FROM recurring_transactions")
     suspend fun deleteRecurringTransactions()
 
+    @Query("DELETE FROM gumroad_dismissed_payouts")
+    suspend fun deleteDismissedPayouts()
+
     @Insert
     suspend fun insertCategories(categories: List<CategoryEntity>)
 
@@ -33,4 +39,7 @@ interface BackupDao {
 
     @Insert
     suspend fun insertRecurringTransactions(rules: List<RecurringTransactionEntity>)
+
+    @Insert
+    suspend fun insertDismissedPayouts(payouts: List<DismissedPayoutEntity>)
 }

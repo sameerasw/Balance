@@ -1,6 +1,7 @@
 package com.sameerasw.balance.ui.sheets
 
 import androidx.compose.animation.core.updateTransition
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
+import com.sameerasw.balance.gumroad.data.GumroadPayout
+import com.sameerasw.balance.gumroad.ui.GumroadFormat
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.DatePickerCard
@@ -63,6 +66,8 @@ fun TransactionDetailsContent(
     transaction: Transaction,
     category: Category?,
     balanceAfterCents: Long,
+    payout: GumroadPayout?,
+    onShowPayout: (GumroadPayout) -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onDuplicate: (timestamp: Long) -> Unit,
@@ -167,6 +172,21 @@ fun TransactionDetailsContent(
                     modifier = Modifier.sheetSharedBounds(SHARED_NOTE),
                 ) {
                     DetailValue(transaction.note)
+                }
+            }
+            if (payout != null) {
+                DetailRow(
+                    iconRes = R.drawable.rounded_shopping_bag_24,
+                    label = stringResource(R.string.gumroad_payout),
+                    modifier =
+                        Modifier.clickable {
+                            HapticUtil.performUIHaptic(view)
+                            onShowPayout(payout)
+                        },
+                ) {
+                    DetailValue(
+                        "${GumroadFormat.money(payout.amountCents, payout.currency)} · ${GumroadFormat.date(payout.createdAt)}",
+                    )
                 }
             }
             // The balance just before this transaction, then right after it.
