@@ -9,14 +9,13 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
-import androidx.glance.appwidget.updateAll
 import com.sameerasw.balance.data.local.BalanceDatabase
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.data.GumroadRepository
-import com.sameerasw.balance.widget.BalanceWidget
+import com.sameerasw.balance.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,7 +71,7 @@ class SmsMonitorService : NotificationListenerService() {
                 )
                 GumroadRepository.getInstance(this).linkMatches()
             }
-            BalanceWidget().updateAll(this)
+            Widgets.updateAll(this)
         }
 
     private fun extractMessages(notification: Notification): List<Pair<String, String>> {

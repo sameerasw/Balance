@@ -3,6 +3,8 @@ package com.sameerasw.balance.gumroad.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,26 +32,23 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.sameerasw.balance.MainActivity
 import com.sameerasw.balance.R
-import com.sameerasw.balance.data.local.BalanceDatabase
-import com.sameerasw.balance.data.local.toDomain
 import com.sameerasw.balance.gumroad.data.GumroadPayout
+import com.sameerasw.balance.gumroad.data.GumroadRepository
 import com.sameerasw.balance.gumroad.ui.GumroadFormat
 import com.sameerasw.balance.gumroad.ui.statusRes
 import com.sameerasw.balance.widget.WidgetText
+import kotlinx.coroutines.flow.first
 
 class GumroadWidget : GlanceAppWidget() {
     override suspend fun provideGlance(
         context: Context,
         id: GlanceId,
     ) {
-        val payouts =
-            BalanceDatabase
-                .getInstance(context)
-                .gumroadDao()
-                .payouts()
-                .map { it.toDomain() }
-        val shown = payouts.filter { it.isUpcoming }.sortedBy { it.createdAt } + payouts.filterNot { it.isUpcoming }
+        val latest = GumroadRepository.getInstance(context).observePayouts()
+        val initial = latest.first()
         provideContent {
+            val payouts by latest.collectAsState(initial)
+            val shown = payouts.filter { it.isUpcoming }.sortedBy { it.createdAt } + payouts.filterNot { it.isUpcoming }
             GlanceTheme { Content(context, shown.take(MAX_ROWS)) }
         }
     }

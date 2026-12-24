@@ -253,4 +253,7 @@
     <string name="gumroad_widget_description">Your Gumroad payouts</string>
     <string name="gumroad_island_available">Next payout</string>
     <string name="gumroad_island_last">Last payout</string>
+    <string name="summary_widget_description">Your balance, this month and what\'s coming up</string>
+    <string name="summary_widget_upcoming">Upcoming</string>
+    <string name="summary_widget_recent">Recent</string>
 </resources>

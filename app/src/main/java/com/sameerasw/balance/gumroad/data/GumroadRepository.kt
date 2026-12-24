@@ -2,7 +2,6 @@ package com.sameerasw.balance.gumroad.data
 
 import android.content.Context
 import androidx.core.content.edit
-import androidx.glance.appwidget.updateAll
 import androidx.room.withTransaction
 import com.google.gson.Gson
 import com.sameerasw.balance.R
@@ -17,7 +16,7 @@ import com.sameerasw.balance.gumroad.data.api.GumroadApi
 import com.sameerasw.balance.gumroad.data.api.ProductDto
 import com.sameerasw.balance.gumroad.data.api.SalesResponse
 import com.sameerasw.balance.gumroad.data.api.UserDto
-import com.sameerasw.balance.gumroad.widget.GumroadWidget
+import com.sameerasw.balance.widget.Widgets
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
@@ -80,7 +79,7 @@ class GumroadRepository private constructor(private val context: Context) {
             _user.value = null
             dao.deletePayouts()
         }
-        GumroadWidget().updateAll(context)
+        Widgets.updateAll(context)
     }
 
     fun setGroupedByMonth(enabled: Boolean) {
@@ -124,7 +123,7 @@ class GumroadRepository private constructor(private val context: Context) {
                 }
                 account.edit { putLong(KEY_LAST_SYNC, now) }
                 linkMatches()
-                GumroadWidget().updateAll(context)
+                Widgets.updateAll(context)
             }
         }
 

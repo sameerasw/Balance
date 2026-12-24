@@ -25,7 +25,8 @@ import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.utils.CategoryImageStore
 import com.sameerasw.balance.utils.HapticUtil
-import com.sameerasw.balance.widget.BalanceWidget
+import com.sameerasw.balance.widget.SummaryWidget
+import com.sameerasw.balance.widget.Widgets
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
@@ -114,7 +115,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             recurringRepository.stopDuplicateRules()
-            recurringRepository.observeRules().collect { recurringRules.value = it }
+            recurringRepository.observeRules().collect {
+                recurringRules.value = it
+                launch { SummaryWidget().updateAll(getApplication()) }
+            }
         }
         viewModelScope.launch {
             categoryRepository.observeCategories().collect {
@@ -125,8 +129,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             transactionRepository.observeTransactions().collect {
                 transactions.value = it
-                // Keeps the home screen widget's balance in step with every change.
-                launch { BalanceWidget().updateAll(getApplication()) }
+                // Keeps the home screen widgets in step with every change.
+                launch { Widgets.updateAll(getApplication()) }
                 if (isDraftCommitted) {
                     draft.value = null
                     editingTransaction.value = null
