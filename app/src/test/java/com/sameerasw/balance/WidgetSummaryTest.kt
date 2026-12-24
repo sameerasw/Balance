@@ -46,17 +46,45 @@ class WidgetSummaryTest {
         assertEquals(11_000, summary.balanceCents)
         assertEquals(5_000, summary.inCents)
         assertEquals(4_000, summary.outCents)
-        assertEquals(payout, summary.nextPayout)
+        assertEquals(listOf(payout), summary.openPayouts)
         assertEquals(listOf("rent", ""), summary.upcoming.map { it.title })
         assertEquals(listOf("Food" to 0.75f, "" to 0.25f), summary.spending.map { it.title to it.fraction })
         assertEquals(listOf("", "Food", "pay", ""), summary.recent.map { it.title })
     }
 
     @Test
+    fun showsPayoutsOnTheirWayBeforeUpcomingOnes() {
+        fun payout(
+            key: String,
+            status: String,
+            createdAt: Long,
+            currency: String = "LKR",
+        ) = GumroadPayout(key, 1_000, currency, status, createdAt, null, null, null, isUpcoming = status == "payable")
+
+        val payouts =
+            listOf(
+                payout("next", "payable", at(12, 29), currency = "USD"),
+                payout("sent", "processing", at(12, 22)),
+                payout("december", "completed", at(12, 8)),
+                payout("november", "completed", at(11, 24)),
+                payout("lastYear", "completed", LocalDateTime.of(2025, 12, 1, 12, 0).atZone(zone).toInstant().toEpochMilli()),
+            )
+        val linked = Transaction(1, TransactionType.DEPOSIT, 1_000, "", at(12, 9), payoutKey = "december")
+        val summary = WidgetSummary.from(listOf(linked), emptyList(), emptyList(), payouts, emptySet(), now, zone)
+
+        assertEquals(listOf("sent", "next"), summary.openPayouts.map { it.key })
+        val gumroad = summary.gumroad!!
+        assertEquals(listOf("sent", "next", "december", "november", "lastYear"), gumroad.payouts.map { it.key })
+        assertEquals("LKR", gumroad.currency)
+        assertEquals(2_000, gumroad.yearCents)
+        assertEquals(listOf(0L, 0L, 0L, 0L, 1_000L, 1_000L), gumroad.monthCents)
+    }
+
+    @Test
     fun handlesAnEmptyLog() {
         val summary = WidgetSummary.from(emptyList(), emptyList(), emptyList(), emptyList(), emptySet(), now, zone)
         assertEquals(0, summary.balanceCents)
-        assertNull(summary.nextPayout)
+        assertNull(summary.gumroad)
         assertTrue(summary.spending.isEmpty())
     }
 

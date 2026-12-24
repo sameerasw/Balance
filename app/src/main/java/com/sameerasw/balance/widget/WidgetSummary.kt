@@ -21,7 +21,9 @@ data class WidgetSummary(
     val balanceCents: Long,
     val inCents: Long,
     val outCents: Long,
-    val nextPayout: GumroadPayout?,
+    // Still to arrive, soonest first
+    val openPayouts: List<GumroadPayout>,
+    val gumroad: Gumroad?,
     val upcoming: List<Entry>,
     val spending: List<Spending>,
     val recent: List<Entry>,
@@ -36,6 +38,14 @@ data class WidgetSummary(
         val payout: GumroadPayout? = null,
     )
 
+    data class Gumroad(
+        val payouts: List<GumroadPayout>,
+        val currency: String,
+        val yearCents: Long,
+        // Oldest first, ending with the current month
+        val monthCents: List<Long>,
+    )
+
     data class Spending(
         val title: String,
         val cents: Long,
@@ -47,6 +57,7 @@ data class WidgetSummary(
         private const val DAY_MS = 24 * 60 * 60 * 1000L
         private const val UPCOMING_WINDOW_MS = 30 * DAY_MS
         private const val MAX_ENTRIES = 10
+        private const val CHART_MONTHS = 6
 
         fun observe(context: Context): Flow<WidgetSummary> {
             val gumroad = GumroadRepository.getInstance(context)
@@ -87,7 +98,7 @@ data class WidgetSummary(
                 transactions.filter { monthOf(it.timestamp) == month }.partition { it.type == TransactionType.DEPOSIT }
             val outCents = withdrawals.sumOf { it.amountCents }
 
-            val openPayouts = PayoutMatcher.forTimeline(payouts, transactions, dismissed, now).filterNot { it.isCompleted }
+            val openPayouts = PayoutMatcher.forTimeline(payouts, transactions, dismissed, now).filterNot { it.isCompleted }.sortedBy { it.createdAt }
             val payoutEntries =
                 openPayouts.map { Entry(title = "", amountCents = it.amountCents, isDeposit = true, timestamp = it.createdAt, payout = it) }
             val ruleEntries =
@@ -107,7 +118,8 @@ data class WidgetSummary(
                 balanceCents = transactions.sumOf { it.signedAmountCents },
                 inCents = deposits.sumOf { it.amountCents },
                 outCents = outCents,
-                nextPayout = openPayouts.filter { it.isUpcoming }.minByOrNull { it.createdAt } ?: openPayouts.maxByOrNull { it.createdAt },
+                openPayouts = openPayouts,
+                gumroad = gumroadOf(openPayouts, payouts, month, ::monthOf),
                 upcoming = (payoutEntries + ruleEntries).sortedBy { it.timestamp }.take(MAX_ENTRIES),
                 spending =
                     withdrawals
@@ -131,6 +143,26 @@ data class WidgetSummary(
                                 category = categoriesById[it.categoryId],
                             )
                         },
+            )
+        }
+
+        private fun gumroadOf(
+            openPayouts: List<GumroadPayout>,
+            payouts: List<GumroadPayout>,
+            month: YearMonth,
+            monthOf: (Long) -> YearMonth,
+        ): Gumroad? {
+            val completed = payouts.filter { it.isCompleted }.sortedByDescending { it.createdAt }
+            val shown = (openPayouts + completed).take(MAX_ENTRIES)
+            if (shown.isEmpty()) return null
+            val currency = (completed.firstOrNull() ?: shown.first()).currency
+            val byMonth =
+                completed.filter { it.currency == currency }.groupBy { monthOf(it.createdAt) }.mapValues { (_, group) -> group.sumOf { it.amountCents } }
+            return Gumroad(
+                payouts = shown,
+                currency = currency,
+                yearCents = byMonth.filterKeys { it.year == month.year }.values.sum(),
+                monthCents = (CHART_MONTHS - 1 downTo 0).map { byMonth[month.minusMonths(it.toLong())] ?: 0L },
             )
         }
     }

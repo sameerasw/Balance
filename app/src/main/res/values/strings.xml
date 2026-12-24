@@ -256,4 +256,5 @@
     <string name="summary_widget_description">Your balance, this month and what\'s coming up</string>
     <string name="summary_widget_upcoming">Upcoming</string>
     <string name="summary_widget_recent">Recent</string>
+    <string name="summary_widget_received_year">Received this year</string>
 </resources>
