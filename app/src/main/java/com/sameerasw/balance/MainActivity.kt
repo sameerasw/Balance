@@ -59,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.GumroadViewModel
+import com.sameerasw.balance.gumroad.notifications.SaleNotifications
 import com.sameerasw.balance.gumroad.ui.ConnectPage
 import com.sameerasw.balance.gumroad.ui.GumroadTab
 import com.sameerasw.balance.gumroad.ui.GumroadToolbar
@@ -101,6 +102,7 @@ class MainActivity : AppCompatActivity() {
     // Set when the widget's + or − opened the app; the new-transaction sheet opens on that side.
     private val widgetNewType = mutableStateOf<TransactionType?>(null)
     private val widgetOpenPayouts = mutableStateOf(false)
+    private val notificationOpenSales = mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -111,6 +113,10 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra(GumroadWidget.EXTRA_OPEN_PAYOUTS, false) == true) {
             intent.removeExtra(GumroadWidget.EXTRA_OPEN_PAYOUTS)
             widgetOpenPayouts.value = true
+        }
+        if (intent?.getBooleanExtra(SaleNotifications.EXTRA_OPEN_SALES, false) == true) {
+            intent.removeExtra(SaleNotifications.EXTRA_OPEN_SALES)
+            notificationOpenSales.value = true
         }
         val type = intent?.getStringExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE) ?: return
         intent.removeExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE)
@@ -234,6 +240,15 @@ class MainActivity : AppCompatActivity() {
                     widgetOpenPayouts.value = false
                     BalanceIslandService.pendingOpenPayouts.value = false
                     sheetTarget = null
+                }
+            }
+            val isSalesPending = notificationOpenSales.value
+            LaunchedEffect(isSalesPending) {
+                if (isSalesPending) {
+                    pagerState.scrollToPage(SALES_PAGE)
+                    notificationOpenSales.value = false
+                    sheetTarget = null
+                    gumroadViewModel.loadSales(refresh = true)
                 }
             }
             LaunchedEffect(isSheetMorphing, sheetTarget) {
@@ -511,6 +526,7 @@ class MainActivity : AppCompatActivity() {
 
 private const val HOME_PAGE = 0
 private const val PAYOUTS_PAGE = 1
+private const val SALES_PAGE = 2
 
 private fun gumroadTabAt(page: Int): GumroadTab = GumroadTab.entries[(page - 1).coerceIn(GumroadTab.entries.indices)]
 

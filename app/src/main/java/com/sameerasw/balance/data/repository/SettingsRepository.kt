@@ -90,6 +90,31 @@ class SettingsRepository(context: Context) {
         prefs.edit { if (date == null) remove(KEY_GUMROAD_START_DATE) else putLong(KEY_GUMROAD_START_DATE, date.toEpochDay()) }
     }
 
+    fun isSaleNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_SALE_NOTIFICATIONS, false)
+
+    fun setSaleNotificationsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SALE_NOTIFICATIONS, enabled) }
+    }
+
+    fun isRecurringSaleNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_RECURRING_SALE_NOTIFICATIONS, false)
+
+    fun setRecurringSaleNotificationsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_RECURRING_SALE_NOTIFICATIONS, enabled) }
+    }
+
+    fun saleCheckMinutes(): Int = prefs.getInt(KEY_SALE_CHECK_MINUTES, 5)
+
+    fun setSaleCheckMinutes(minutes: Int) {
+        prefs.edit { putInt(KEY_SALE_CHECK_MINUTES, minutes) }
+    }
+
+    // USD cents; 0 notifies for every sale.
+    fun saleMinimumCents(): Long = prefs.getLong(KEY_SALE_MINIMUM, 0L)
+
+    fun setSaleMinimumCents(cents: Long) {
+        prefs.edit { putLong(KEY_SALE_MINIMUM, cents) }
+    }
+
     companion object {
         private val DEFAULT_SMS_BANKS = setOf("boc")
         const val KEY_SMS_MONITOR_ENABLED = "sms_monitor_enabled"
@@ -106,5 +131,9 @@ class SettingsRepository(context: Context) {
         const val KEY_ISLAND_COMPACT = "island_compact"
         const val KEY_GUMROAD_GROUP_BY_MONTH = "gumroad_group_by_month"
         const val KEY_GUMROAD_START_DATE = "gumroad_start_date"
+        const val KEY_SALE_NOTIFICATIONS = "gumroad_sale_notifications"
+        const val KEY_RECURRING_SALE_NOTIFICATIONS = "gumroad_recurring_sale_notifications"
+        const val KEY_SALE_CHECK_MINUTES = "gumroad_sale_check_minutes"
+        const val KEY_SALE_MINIMUM = "gumroad_sale_minimum_cents"
     }
 }

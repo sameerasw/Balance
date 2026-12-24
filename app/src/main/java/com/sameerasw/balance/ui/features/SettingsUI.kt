@@ -53,6 +53,7 @@ import com.sameerasw.balance.data.backup.BackupManager
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.gumroad.notifications.SaleNotifications
 import com.sameerasw.balance.gumroad.ui.GumroadSettings
 import com.sameerasw.balance.reminders.DailyReminder
 import com.sameerasw.balance.sms.SmsBank
@@ -347,6 +348,12 @@ fun SettingsScreen(
                                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
                         },
+                    )
+                    IconToggleItem(
+                        iconRes = R.drawable.ic_gumroad_glyph,
+                        title = stringResource(R.string.developer_test_sale_notification),
+                        showToggle = false,
+                        onClick = { SaleNotifications.postTest(context) },
                     )
                 }
             }

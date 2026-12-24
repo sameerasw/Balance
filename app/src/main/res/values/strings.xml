@@ -257,4 +257,25 @@
     <string name="summary_widget_upcoming">Upcoming</string>
     <string name="summary_widget_recent">Recent</string>
     <string name="summary_widget_available">Available balance</string>
+    <string name="gumroad_sales_channel">Gumroad sales</string>
+    <string name="gumroad_recurring_channel">Gumroad recurring charges</string>
+    <string name="gumroad_notification_sale">New sale · %1$s</string>
+    <string name="gumroad_notification_recurring">Renewal · %1$s</string>
+    <string name="gumroad_notification_after_fees">%1$s after fees</string>
+    <plurals name="gumroad_notification_sale_count">
+        <item quantity="one">%d new sale</item>
+        <item quantity="other">%d new sales</item>
+    </plurals>
+    <plurals name="gumroad_notification_recurring_count">
+        <item quantity="one">%d renewal</item>
+        <item quantity="other">%d renewals</item>
+    </plurals>
+    <string name="gumroad_setting_sale_notifications">Sale notifications</string>
+    <string name="gumroad_setting_recurring_notifications">Recurring charges</string>
+    <string name="gumroad_setting_sale_minimum">Minimum sale amount</string>
+    <string name="gumroad_setting_sale_minimum_any">Any amount</string>
+    <string name="gumroad_setting_sale_interval">Check for new sales</string>
+    <string name="gumroad_setting_minutes">Every %1$d minutes</string>
+    <string name="gumroad_test_product">Test product</string>
+    <string name="developer_test_sale_notification">Send test sale notifications</string>
 </resources>

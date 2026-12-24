@@ -25,6 +25,7 @@ interface GumroadApi {
     @GET("v2/sales")
     suspend fun sales(
         @Header("Authorization") authorization: String,
+        @Query("after") after: String?,
         @Query("page_key") pageKey: String?,
     ): SalesResponse
 

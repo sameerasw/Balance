@@ -70,6 +70,7 @@ fun GumroadSettings(viewModel: GumroadViewModel = viewModel()) {
             onClick = { showDisconnect = true },
         )
     }
+    SaleNotificationSettings()
     ProductsSection(viewModel)
 
     if (showStartDate) {

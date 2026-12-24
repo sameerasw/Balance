@@ -42,9 +42,15 @@ data class SaleDto(
     @SerializedName("created_at") val createdAt: String?,
     @SerializedName("product_name") val productName: String?,
     @SerializedName("formatted_total_price") val formattedTotalPrice: String?,
+    // USD cents, whatever currency the product is listed in
+    val price: Long?,
     @SerializedName("gumroad_fee") val gumroadFee: Long?,
     @SerializedName("order_id") val orderId: Long?,
     val refunded: Boolean?,
+    // Only on memberships; false for the first payment
+    @SerializedName("recurring_charge") val recurringCharge: Boolean?,
+    @SerializedName("is_gift_receiver_purchase") val isGiftReceiverPurchase: Boolean?,
+    @SerializedName("is_bundle_product_purchase") val isBundleProductPurchase: Boolean?,
 )
 
 data class ProductsResponse(

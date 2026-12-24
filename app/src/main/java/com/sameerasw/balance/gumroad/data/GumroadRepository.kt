@@ -14,8 +14,12 @@ import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.data.api.GumroadApi
 import com.sameerasw.balance.gumroad.data.api.ProductDto
+import com.sameerasw.balance.gumroad.data.api.SaleDto
 import com.sameerasw.balance.gumroad.data.api.SalesResponse
 import com.sameerasw.balance.gumroad.data.api.UserDto
+import com.sameerasw.balance.gumroad.notifications.SaleChecks
+import com.sameerasw.balance.gumroad.notifications.SaleFilter
+import com.sameerasw.balance.gumroad.notifications.createdMillis
 import com.sameerasw.balance.widget.Widgets
 import java.io.IOException
 import java.time.Instant
@@ -70,6 +74,7 @@ class GumroadRepository private constructor(private val context: Context) {
         account.edit { putString(KEY_TOKEN, newToken) }
         saveUser(user)
         token.value = newToken
+        SaleChecks.schedule(context, restart = true)
     }
 
     suspend fun disconnect() {
@@ -79,6 +84,7 @@ class GumroadRepository private constructor(private val context: Context) {
             _user.value = null
             dao.deletePayouts()
         }
+        SaleChecks.cancel(context)
         Widgets.updateAll(context)
     }
 
@@ -129,7 +135,41 @@ class GumroadRepository private constructor(private val context: Context) {
 
     suspend fun refreshUser() = saveUser(request { api.user(bearer(token.value)).user })
 
-    suspend fun sales(pageKey: String?): SalesResponse = request { api.sales(bearer(token.value), pageKey) }
+    suspend fun sales(pageKey: String?): SalesResponse = request { api.sales(bearer(token.value), after = null, pageKey) }
+
+    fun restartSaleChecks() {
+        account.edit {
+            remove(KEY_SALES_SINCE)
+            remove(KEY_SEEN_SALES)
+        }
+        SaleChecks.schedule(context, restart = true)
+    }
+
+    // Sales not returned by an earlier call. The first call only marks where to start from.
+    suspend fun newSales(): List<SaleDto> {
+        val since = account.getLong(KEY_SALES_SINCE, 0L)
+        if (since == 0L) {
+            account.edit { putLong(KEY_SALES_SINCE, System.currentTimeMillis()) }
+            return emptyList()
+        }
+        val after = Instant.ofEpochMilli(since).atOffset(ZoneOffset.UTC).toLocalDate().minusDays(1).toString()
+        val sales = mutableListOf<SaleDto>()
+        var pageKey: String? = null
+        do {
+            val page = request { api.sales(bearer(token.value), after, pageKey) }
+            sales += page.sales.orEmpty()
+            pageKey = page.nextPageKey
+        } while (pageKey != null)
+
+        val seen = account.getString(KEY_SEEN_SALES, null)?.split(',').orEmpty()
+        val newest = sales.mapNotNull { it.createdMillis }.maxOrNull() ?: since
+        account.edit {
+            // Looks back an hour each time, as a payment can take a while to be confirmed
+            putLong(KEY_SALES_SINCE, maxOf(since, newest - SALES_OVERLAP_MS))
+            putString(KEY_SEEN_SALES, (sales.map { it.id } + seen).distinct().take(MAX_SEEN_SALES).joinToString(","))
+        }
+        return SaleFilter.newSales(sales, since, seen.toSet())
+    }
 
     suspend fun products(): List<ProductDto> = request { api.products(bearer(token.value)).products.orEmpty() }
 
@@ -256,6 +296,10 @@ class GumroadRepository private constructor(private val context: Context) {
         private const val KEY_TOKEN = "access_token"
         private const val KEY_USER = "user"
         private const val KEY_LAST_SYNC = "last_sync"
+        private const val KEY_SALES_SINCE = "sales_since"
+        private const val KEY_SEEN_SALES = "seen_sales"
+        private const val SALES_OVERLAP_MS = 60 * 60 * 1000L
+        private const val MAX_SEEN_SALES = 500
         const val SYNC_INTERVAL_MS = 60 * 60 * 1000L
 
         // Payouts can still fail or be returned weeks after they were sent
