@@ -108,33 +108,6 @@ object WidgetGraphics {
         return bitmap
     }
 
-    // One rounded bar per value, the last one highlighted
-    fun bars(
-        context: Context,
-        values: List<Long>,
-        color: Int,
-        widthDp: Float,
-        heightDp: Float,
-    ): Bitmap {
-        val density = context.resources.displayMetrics.density
-        val width = (widthDp * density).toInt().coerceAtLeast(1)
-        val height = (heightDp * density).toInt().coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-        val gap = BAR_GAP_DP * density
-        val barWidth = (width - gap * (values.size - 1)) / values.size
-        val radius = barWidth / 2
-        val largest = max(values.maxOrNull() ?: 0L, 1L)
-        values.forEachIndexed { index, value ->
-            val barHeight = max(height * (value.toFloat() / largest), barWidth)
-            val left = index * (barWidth + gap)
-            paint.alpha = if (index == values.lastIndex) 255 else 90
-            canvas.drawRoundRect(left, height - barHeight, left + barWidth, height.toFloat(), radius, radius, paint)
-        }
-        return bitmap
-    }
-
     private fun decode(
         path: String,
         size: Int,
@@ -147,5 +120,4 @@ object WidgetGraphics {
     }
 
     private const val GAP_DEGREES = 4f
-    private const val BAR_GAP_DP = 6f
 }

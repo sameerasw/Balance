@@ -74,10 +74,8 @@ class WidgetSummaryTest {
 
         assertEquals(listOf("sent", "next"), summary.openPayouts.map { it.key })
         val gumroad = summary.gumroad!!
-        assertEquals(listOf("sent", "next", "december", "november", "lastYear"), gumroad.payouts.map { it.key })
-        assertEquals("LKR", gumroad.currency)
-        assertEquals(2_000, gumroad.yearCents)
-        assertEquals(listOf(0L, 0L, 0L, 0L, 1_000L, 1_000L), gumroad.monthCents)
+        assertEquals(WidgetSummary.Money(1_000, "USD"), gumroad.available)
+        assertEquals(WidgetSummary.Money(1_000, "LKR"), gumroad.receivedThisMonth)
     }
 
     @Test

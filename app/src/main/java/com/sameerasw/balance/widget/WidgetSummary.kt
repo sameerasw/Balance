@@ -39,11 +39,14 @@ data class WidgetSummary(
     )
 
     data class Gumroad(
-        val payouts: List<GumroadPayout>,
+        // Null when nothing is waiting to be paid out
+        val available: Money?,
+        val receivedThisMonth: Money,
+    )
+
+    data class Money(
+        val cents: Long,
         val currency: String,
-        val yearCents: Long,
-        // Oldest first, ending with the current month
-        val monthCents: List<Long>,
     )
 
     data class Spending(
@@ -57,7 +60,6 @@ data class WidgetSummary(
         private const val DAY_MS = 24 * 60 * 60 * 1000L
         private const val UPCOMING_WINDOW_MS = 30 * DAY_MS
         private const val MAX_ENTRIES = 10
-        private const val CHART_MONTHS = 6
 
         fun observe(context: Context): Flow<WidgetSummary> {
             val gumroad = GumroadRepository.getInstance(context)
@@ -152,17 +154,13 @@ data class WidgetSummary(
             month: YearMonth,
             monthOf: (Long) -> YearMonth,
         ): Gumroad? {
+            val upcoming = openPayouts.filter { it.isUpcoming }
             val completed = payouts.filter { it.isCompleted }.sortedByDescending { it.createdAt }
-            val shown = (openPayouts + completed).take(MAX_ENTRIES)
-            if (shown.isEmpty()) return null
-            val currency = (completed.firstOrNull() ?: shown.first()).currency
-            val byMonth =
-                completed.filter { it.currency == currency }.groupBy { monthOf(it.createdAt) }.mapValues { (_, group) -> group.sumOf { it.amountCents } }
+            val currency = (completed.firstOrNull() ?: openPayouts.firstOrNull() ?: return null).currency
+            val monthPayouts = completed.filter { it.currency == currency && monthOf(it.createdAt) == month }
             return Gumroad(
-                payouts = shown,
-                currency = currency,
-                yearCents = byMonth.filterKeys { it.year == month.year }.values.sum(),
-                monthCents = (CHART_MONTHS - 1 downTo 0).map { byMonth[month.minusMonths(it.toLong())] ?: 0L },
+                available = upcoming.firstOrNull()?.let { first -> Money(upcoming.sumOf { it.amountCents }, first.currency) },
+                receivedThisMonth = Money(monthPayouts.sumOf { it.amountCents }, currency),
             )
         }
     }

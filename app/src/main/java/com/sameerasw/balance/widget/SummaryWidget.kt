@@ -90,7 +90,7 @@ class SummaryWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SummaryWidget()
 }
 
-private enum class SummaryPage { OVERVIEW, GUMROAD, MONTH, UPCOMING, RECENT }
+private enum class SummaryPage { OVERVIEW, GUMROAD, UPCOMING, RECENT, MONTH }
 
 @Composable
 private fun Pages(summary: WidgetSummary) {
@@ -126,7 +126,7 @@ private fun Pages(summary: WidgetSummary) {
                     val content = DpSize(size.width - PAGE_PADDING * 2, size.height - PAGE_PADDING * 2)
                     when (page) {
                         SummaryPage.OVERVIEW -> OverviewPage(summary, content)
-                        SummaryPage.GUMROAD -> summary.gumroad?.let { GumroadPage(it, content) }
+                        SummaryPage.GUMROAD -> summary.gumroad?.let { GumroadPage(it, summary.openPayouts, content) }
                         SummaryPage.MONTH -> MonthPage(summary, content)
                         SummaryPage.UPCOMING -> EntriesPage(R.string.summary_widget_upcoming, summary.upcoming, content, isMuted = true)
                         SummaryPage.RECENT -> EntriesPage(R.string.summary_widget_recent, summary.recent, content, isMuted = false)
@@ -325,24 +325,64 @@ private fun PayoutTile(
 @Composable
 private fun GumroadPage(
     gumroad: WidgetSummary.Gumroad,
+    openPayouts: List<GumroadPayout>,
     size: DpSize,
 ) {
     val context = LocalContext.current
-    val bodyHeight = bodyHeight(size.height)
-    val hasChart = size.width >= WIDE_WIDTH && bodyHeight >= DONUT_MIN_HEIGHT
-    val chartWidth = if (hasChart) minOf(size.width * 0.42f, bodyHeight) else 0.dp
-    val listWidth = if (hasChart) size.width - chartWidth - GAP else size.width
+    val colors = GlanceTheme.colors
+    val rowHeight = ROW_MIN_HEIGHT + ROW_GAP
+    val afterAvailable = if (gumroad.available != null) size.height - MONEY_TILE_HEIGHT - GAP else size.height
+    val afterMonth = afterAvailable - MONEY_TILE_HEIGHT - GAP
+    val showsMonth = if (openPayouts.isEmpty()) afterAvailable >= MONEY_TILE_HEIGHT else afterMonth >= rowHeight
+    val rowsSpace = if (showsMonth) afterMonth else afterAvailable
+    val rows = openPayouts.take((rowsSpace / rowHeight).toInt().coerceIn(0, MAX_OPEN_PAYOUTS))
 
-    Column(modifier = GlanceModifier.fillMaxSize().opensApp()) {
-        PageHeader(context.getString(R.string.gumroad), size)
-        Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
-            if (hasChart) {
-                YearTile(gumroad, DpSize(chartWidth, bodyHeight))
-                Spacer(modifier = GlanceModifier.width(GAP))
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+        val tile = GlanceModifier.fillMaxWidth().then(if (rows.isEmpty()) GlanceModifier.defaultWeight() else GlanceModifier.height(MONEY_TILE_HEIGHT))
+        if (gumroad.available != null) {
+            MoneyTile(
+                label = context.getString(R.string.summary_widget_available),
+                money = gumroad.available,
+                container = colors.tertiaryContainer,
+                content = colors.onTertiaryContainer,
+                width = size.width,
+                modifier = tile,
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_gumroad),
+                    contentDescription = context.getString(R.string.gumroad),
+                    modifier = GlanceModifier.size(MONEY_ICON_SIZE),
+                )
             }
-            Column(modifier = GlanceModifier.fillMaxHeight().defaultWeight().cornerRadius(GROUP_CORNER)) {
-                gumroad.payouts.take(rowsFor(size.height)).forEachIndexed { index, payout ->
-                    ListRow(index, GlanceModifier.fillMaxWidth().defaultWeight(), opensPayouts = true) { PayoutContent(payout, listWidth) }
+        }
+        if (showsMonth) {
+            if (gumroad.available != null) Spacer(modifier = GlanceModifier.height(GAP))
+            MoneyTile(
+                label = context.getString(R.string.island_this_month),
+                money = gumroad.receivedThisMonth,
+                container = colors.secondaryContainer,
+                content = colors.onSecondaryContainer,
+                width = size.width,
+                modifier = tile,
+            ) {
+                Box(
+                    modifier = GlanceModifier.size(MONEY_ICON_SIZE).shape(MONEY_ICON_SIZE / 2, colors.secondary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        provider = ImageProvider(R.drawable.rounded_check_24),
+                        contentDescription = null,
+                        colorFilter = ColorFilter.tint(colors.onSecondary),
+                        modifier = GlanceModifier.size(24.dp),
+                    )
+                }
+            }
+        }
+        if (rows.isNotEmpty()) {
+            if (gumroad.available != null || showsMonth) Spacer(modifier = GlanceModifier.height(GAP))
+            Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight().cornerRadius(GROUP_CORNER)) {
+                rows.forEachIndexed { index, payout ->
+                    ListRow(index, GlanceModifier.fillMaxWidth().defaultWeight(), opensPayouts = true) { PayoutContent(payout, size.width) }
                 }
             }
         }
@@ -350,43 +390,29 @@ private fun GumroadPage(
 }
 
 @Composable
-private fun YearTile(
-    gumroad: WidgetSummary.Gumroad,
-    size: DpSize,
+private fun MoneyTile(
+    label: String,
+    money: WidgetSummary.Money,
+    container: ColorProvider,
+    content: ColorProvider,
+    width: Dp,
+    modifier: GlanceModifier,
+    icon: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val content = GlanceTheme.colors.onTertiaryContainer
-    val maxWidth = size.width - TILE_PADDING * 2
-    val chartHeight = size.height - TILE_PADDING * 2 - 60.dp
-    Column(
+    val textWidth = width - MONEY_TILE_PADDING * 2 - MONEY_ICON_SIZE - 16.dp
+    Row(
         modifier =
-            GlanceModifier
-                .width(size.width)
-                .fillMaxHeight()
-                .shape(GROUP_CORNER, GlanceTheme.colors.tertiaryContainer)
-                .clickable(actionStartActivity(openIntent(context, opensPayouts = true)))
-                .padding(TILE_PADDING),
+            modifier
+                .shape(GROUP_CORNER, container)
+                .clickable(actionStartActivity(openIntent(LocalContext.current, opensPayouts = true)))
+                .padding(horizontal = MONEY_TILE_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Label(context.getString(R.string.summary_widget_received_year), content, maxWidth)
-        Amount(GumroadFormat.money(gumroad.yearCents, gumroad.currency), sizeSp = 20f, color = content, maxWidth = maxWidth)
-        if (chartHeight >= 40.dp) {
-            Spacer(modifier = GlanceModifier.height(12.dp))
-            Image(
-                provider =
-                    ImageProvider(
-                        WidgetGraphics.bars(
-                            context,
-                            gumroad.monthCents,
-                            content.getColor(context).toArgb(),
-                            maxWidth.value,
-                            chartHeight.value,
-                        ),
-                    ),
-                contentDescription = null,
-                modifier = GlanceModifier.size(width = maxWidth, height = chartHeight),
-            )
+        Column(modifier = GlanceModifier.defaultWeight()) {
+            Label(label, content, textWidth)
+            Amount(GumroadFormat.money(money.cents, money.currency), sizeSp = 28f, color = content, maxWidth = textWidth)
         }
+        icon()
     }
 }
 
@@ -397,37 +423,24 @@ private fun RowScope.PayoutContent(
 ) {
     val context = LocalContext.current
     val colors = GlanceTheme.colors
-    val textWidth = width - ROW_PADDING * 2 - AVATAR_SIZE - 10.dp
-    val iconRes =
-        when {
-            payout.isUpcoming -> R.drawable.rounded_calendar_today_24
-            payout.isCompleted -> R.drawable.rounded_check_24
-            else -> R.drawable.rounded_schedule_24
-        }
+    val amountWidth = (width - ROW_PADDING * 2 - AVATAR_SIZE - 10.dp) * 0.5f
     Box(
-        modifier =
-            GlanceModifier
-                .size(AVATAR_SIZE)
-                .shape(AVATAR_SIZE / 2, if (payout.isCompleted) colors.secondaryContainer else colors.tertiaryContainer),
+        modifier = GlanceModifier.size(AVATAR_SIZE).shape(AVATAR_SIZE / 2, colors.tertiaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         Image(
-            provider = ImageProvider(iconRes),
-            contentDescription = context.getString(payout.statusRes()),
-            colorFilter = ColorFilter.tint(if (payout.isCompleted) colors.onSecondaryContainer else colors.onTertiaryContainer),
+            provider = ImageProvider(if (payout.isUpcoming) R.drawable.rounded_calendar_today_24 else R.drawable.rounded_schedule_24),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(colors.onTertiaryContainer),
             modifier = GlanceModifier.size(20.dp),
         )
     }
     Spacer(modifier = GlanceModifier.width(10.dp))
     Column(modifier = GlanceModifier.defaultWeight()) {
-        Amount(GumroadFormat.money(payout.amountCents, payout.currency), sizeSp = 16f, color = colors.onSurface, maxWidth = textWidth)
-        val date = FormatUtil.formatDate(payout.createdAt)
-        RowText(
-            if (payout.isCompleted) date else "${context.getString(payout.statusRes())} · $date",
-            colors.onSurfaceVariant,
-            sizeSp = 12f,
-        )
+        RowText(context.getString(payout.statusRes()), colors.onSurface, sizeSp = 15f)
+        RowText(FormatUtil.formatDate(payout.createdAt), colors.onSurfaceVariant, sizeSp = 12f)
     }
+    Amount(GumroadFormat.money(payout.amountCents, payout.currency), sizeSp = 17f, color = colors.onSurface, maxWidth = amountWidth)
 }
 
 @Composable
@@ -741,4 +754,8 @@ private val LABELLED_TILE_HEIGHT = 104.dp
 private val TWO_PAYOUTS_HEIGHT = 116.dp
 private val TWO_PAYOUTS_LABELLED_HEIGHT = 146.dp
 private val DONUT_MIN_HEIGHT = 110.dp
+private val MONEY_TILE_HEIGHT = 72.dp
+private val MONEY_TILE_PADDING = 16.dp
+private val MONEY_ICON_SIZE = 40.dp
+private const val MAX_OPEN_PAYOUTS = 3
 private const val MAX_ROWS = 5
