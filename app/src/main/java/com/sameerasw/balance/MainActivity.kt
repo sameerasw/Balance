@@ -62,6 +62,7 @@ import com.sameerasw.balance.gumroad.GumroadViewModel
 import com.sameerasw.balance.gumroad.ui.ConnectPage
 import com.sameerasw.balance.gumroad.ui.GumroadTab
 import com.sameerasw.balance.gumroad.ui.GumroadToolbar
+import com.sameerasw.balance.gumroad.ui.GumroadToolbarBottomInset
 import com.sameerasw.balance.gumroad.ui.PayoutsPage
 import com.sameerasw.balance.gumroad.ui.SalesPage
 import com.sameerasw.balance.gumroad.widget.GumroadWidget
@@ -409,7 +410,7 @@ class MainActivity : AppCompatActivity() {
                                         Modifier
                                             .align(Alignment.BottomCenter)
                                             .windowInsetsPadding(WindowInsets.navigationBars)
-                                            .padding(bottom = NewTransactionButtonsBottomMargin)
+                                            .padding(bottom = NewTransactionButtonsBottomMargin - GumroadToolbarBottomInset)
                                             .graphicsLayer {
                                                 alpha = gumroadFraction
                                                 translationY = (1f - gumroadFraction) * size.height

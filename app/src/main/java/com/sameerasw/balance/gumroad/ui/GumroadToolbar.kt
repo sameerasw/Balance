@@ -37,6 +37,9 @@ enum class GumroadTab(
     SALES(R.string.gumroad_tab_sales, R.drawable.rounded_shopping_cart_24),
 }
 
+// Material lays the 64dp toolbar out centered in 80dp, the settings button's collapsed size
+val GumroadToolbarBottomInset = 8.dp
+
 @Composable
 fun GumroadToolbar(
     // In tabs, fractional while swiping between them
