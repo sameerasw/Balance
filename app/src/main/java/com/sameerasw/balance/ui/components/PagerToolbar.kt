@@ -24,11 +24,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -66,6 +68,7 @@ val PagerToolbarBottomInset = 8.dp
 
 private const val HOLD_START_MS = 350L
 private const val HOLD_ARM_MS = 650L
+private const val SWIPE_HAPTIC_STEPS = 10
 
 @Composable
 fun PagerToolbar(
@@ -83,6 +86,24 @@ fun PagerToolbar(
     val holdScope = rememberCoroutineScope()
     val holdProgress = remember { Animatable(0f) }
     val currentOnHold by rememberUpdatedState(onHold)
+
+    // Ticks along the way between two tabs, then a firmer one as the next tab takes over
+    val currentPosition by rememberUpdatedState(position)
+    LaunchedEffect(Unit) {
+        var lastTab = currentPosition().roundToInt()
+        var lastStep = 0
+        snapshotFlow { currentPosition() }.collect { position ->
+            val tab = position.roundToInt()
+            val step = (abs(position - tab) * SWIPE_HAPTIC_STEPS).toInt()
+            if (tab != lastTab) {
+                HapticUtil.performHeavyHaptic(view)
+            } else if (step != lastStep) {
+                HapticUtil.performScrollTickHaptic(view)
+            }
+            lastTab = tab
+            lastStep = step
+        }
+    }
 
     val holdModifier =
         if (onHold == null) {

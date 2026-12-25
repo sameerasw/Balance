@@ -411,7 +411,7 @@ class MainActivity : AppCompatActivity() {
                                     MainFab(
                                         actions =
                                             listOf(
-                                                FabMenuAction(R.string.settings_title, R.drawable.rounded_settings_24, openSettings),
+                                                FabMenuAction(R.string.settings_title, R.drawable.rounded_settings_24, onClick = openSettings),
                                                 FabMenuAction(R.string.menu_search, R.drawable.rounded_search_24) { viewModel.searchQuery = "" },
                                                 if (viewModel.isSubscriptionsView) {
                                                     FabMenuAction(R.string.menu_view_all, R.drawable.rounded_history_24) {
@@ -423,10 +423,10 @@ class MainActivity : AppCompatActivity() {
                                                     }
                                                 },
                                                 FabMenuAction(R.string.menu_summary, R.drawable.rounded_insights_24) { openTarget(SummarySheetTarget) },
-                                                FabMenuAction(R.string.transaction_new_withdrawal, R.drawable.rounded_remove_24) {
+                                                FabMenuAction(R.string.transaction_new_withdrawal, R.drawable.rounded_remove_24, isPrimary = true) {
                                                     openSheet(null, TransactionSheetMode.EDIT, TransactionType.WITHDRAWAL)
                                                 },
-                                                FabMenuAction(R.string.transaction_new_deposit, R.drawable.rounded_add_24) {
+                                                FabMenuAction(R.string.transaction_new_deposit, R.drawable.rounded_add_24, isPrimary = true) {
                                                     openSheet(null, TransactionSheetMode.EDIT, TransactionType.DEPOSIT)
                                                 },
                                             ),

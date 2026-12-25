@@ -36,6 +36,7 @@ import com.sameerasw.balance.utils.HapticUtil
 data class FabMenuAction(
     @param:StringRes val titleRes: Int,
     @param:DrawableRes val iconRes: Int,
+    val isPrimary: Boolean = false,
     val onClick: () -> Unit,
 )
 
@@ -140,6 +141,8 @@ fun MainFab(
                 },
                 text = { Text(stringResource(action.titleRes)) },
                 icon = { Icon(painter = painterResource(id = action.iconRes), contentDescription = null) },
+                containerColor = if (action.isPrimary) colors.primaryContainer else colors.secondaryContainer,
+                contentColor = if (action.isPrimary) colors.onPrimaryContainer else colors.onSecondaryContainer,
             )
         }
     }
