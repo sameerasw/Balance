@@ -84,10 +84,8 @@ import com.sameerasw.balance.ui.components.PagerToolbar
 import com.sameerasw.balance.ui.components.PagerToolbarBottomInset
 import com.sameerasw.balance.ui.components.PagerToolbarBottomMargin
 import com.sameerasw.balance.ui.components.PagerToolbarHeight
-import com.sameerasw.balance.ui.components.ToolbarTab
 import com.sameerasw.balance.ui.components.UndoChip
 import com.sameerasw.balance.ui.features.HomeScreen
-import com.sameerasw.balance.ui.features.SettingsDetail
 import com.sameerasw.balance.ui.features.SettingsTab
 import com.sameerasw.balance.ui.sheets.LocalSheetSharedTransitionScope
 import com.sameerasw.balance.ui.sheets.PayoutSheetState
@@ -227,7 +225,7 @@ class MainActivity : AppCompatActivity() {
                 if (isGumroadConnected) GumroadTab.entries.map { it.toolbarTab } else listOf(SettingsTab.GUMROAD.toolbarTab)
             // Null until GitHub is connected
             val sponsorsPage = if (savedSponsors != null) PAYOUTS_PAGE + gumroadTabs.size else null
-            val tabs = listOf(SettingsTab.BALANCE.toolbarTab) + gumroadTabs + listOfNotNull(SponsorsTab.takeIf { sponsorsPage != null })
+            val tabs = listOf(SettingsTab.BALANCE.toolbarTab) + gumroadTabs + listOfNotNull(SettingsTab.SPONSORS.toolbarTab.takeIf { sponsorsPage != null })
             val pagerState = rememberPagerState { tabs.size }
             val scope = rememberCoroutineScope()
             var isDatePickerOpen by remember { mutableStateOf(false) }
@@ -430,7 +428,7 @@ class MainActivity : AppCompatActivity() {
                                 context.startActivity(
                                     when (pagerState.currentPage) {
                                         HOME_PAGE -> SettingsActivity.intent(context, SettingsTab.BALANCE)
-                                        sponsorsPage -> SettingsActivity.detailIntent(context, SettingsDetail.GITHUB_SPONSORS)
+                                        sponsorsPage -> SettingsActivity.intent(context, SettingsTab.SPONSORS)
                                         else -> SettingsActivity.intent(context, SettingsTab.GUMROAD)
                                     },
                                 )
@@ -579,8 +577,6 @@ class MainActivity : AppCompatActivity() {
 private const val HOME_PAGE = 0
 private const val PAYOUTS_PAGE = 1
 private const val SALES_PAGE = 2
-
-private val SponsorsTab = ToolbarTab(R.string.sponsors_tab, R.drawable.rounded_heart_smile_24)
 
 private fun gumroadTabAt(page: Int): GumroadTab = GumroadTab.entries[(page - 1).coerceIn(GumroadTab.entries.indices)]
 

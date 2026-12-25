@@ -15,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.TransactionType
-import com.sameerasw.balance.sponsors.ui.SponsorsSettings
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.sheets.CategorySheet
@@ -28,7 +27,6 @@ enum class SettingsDetail(
     DEPOSIT_TYPES(R.string.settings_section_deposit_types, R.drawable.rounded_add_24),
     WITHDRAWAL_TYPES(R.string.settings_section_withdrawal_types, R.drawable.rounded_remove_24),
     REPEATING(R.string.settings_section_repeating, R.drawable.rounded_repeat_24),
-    GITHUB_SPONSORS(R.string.sponsors_title, R.drawable.brand_github),
 }
 
 @Composable
@@ -45,7 +43,6 @@ fun SettingsDetailScreen(
                 SettingsDetail.DEPOSIT_TYPES -> CategoryTypes(TransactionType.DEPOSIT, viewModel)
                 SettingsDetail.WITHDRAWAL_TYPES -> CategoryTypes(TransactionType.WITHDRAWAL, viewModel)
                 SettingsDetail.REPEATING -> RepeatingRules(viewModel)
-                SettingsDetail.GITHUB_SPONSORS -> SponsorsSettings(viewModel.isDeveloperModeEnabled.value)
             }
         }
     }

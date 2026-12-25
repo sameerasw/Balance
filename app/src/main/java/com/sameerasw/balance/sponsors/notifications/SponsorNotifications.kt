@@ -76,7 +76,7 @@ object SponsorNotifications {
     private fun base(context: Context): NotificationCompat.Builder =
         NotificationCompat
             .Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.rounded_heart_smile_24)
+            .setSmallIcon(R.drawable.brand_github)
             .setColor(SPONSORS_PINK)
             .setGroup(CHANNEL)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)

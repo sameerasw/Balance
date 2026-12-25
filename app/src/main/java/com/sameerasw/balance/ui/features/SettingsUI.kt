@@ -21,8 +21,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import com.sameerasw.balance.R
 import com.sameerasw.balance.gumroad.ui.GumroadSettings
+import com.sameerasw.balance.sponsors.ui.SponsorsSettings
 import com.sameerasw.balance.ui.components.PagerToolbar
 import com.sameerasw.balance.ui.components.PagerToolbarBottomInset
 import com.sameerasw.balance.ui.components.PagerToolbarBottomMargin
@@ -40,6 +42,7 @@ enum class SettingsTab(
 ) {
     BALANCE(ToolbarTab(R.string.app_name, R.drawable.ic_stat_name)),
     GUMROAD(ToolbarTab(R.string.gumroad, R.drawable.ic_gumroad_glyph)),
+    SPONSORS(ToolbarTab(R.string.sponsors_tab, R.drawable.brand_github)),
     APP(ToolbarTab(R.string.settings_tab_app, R.drawable.rounded_settings_24)),
 }
 
@@ -59,6 +62,10 @@ fun BoxScope.SettingsScreen(
         when (SettingsTab.entries[page]) {
             SettingsTab.BALANCE -> BalanceSettings(viewModel, modifier)
             SettingsTab.GUMROAD -> GumroadSettings(isDeveloperModeEnabled, modifier)
+            SettingsTab.SPONSORS ->
+                SettingsPage(title = stringResource(R.string.sponsors_title), modifier = modifier) {
+                    SponsorsSettings(isDeveloperModeEnabled)
+                }
             SettingsTab.APP -> AppSettings(viewModel, modifier)
         }
     }
