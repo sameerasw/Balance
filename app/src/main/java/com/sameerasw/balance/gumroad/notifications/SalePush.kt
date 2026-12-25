@@ -5,6 +5,8 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.sameerasw.balance.coffee.notifications.CoffeeChecks
+import com.sameerasw.balance.coffee.notifications.CoffeeNotifications
 import com.sameerasw.balance.data.repository.SettingsRepository
 
 object SalePush {
@@ -34,15 +36,26 @@ object SalePush {
 class SalePushService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         val settings = SettingsRepository(this)
-        if (message.data["type"] != "gumroad_sale" || !settings.isSaleNotificationsEnabled()) return
-        settings.setLastSalePing(System.currentTimeMillis())
-        if (message.data["test"] == "true") SaleNotifications.postPingTest(this) else SaleChecks.checkSoon(this)
+        val isTest = message.data["test"] == "true"
+        when (message.data["type"]) {
+            "gumroad_sale" -> {
+                if (!settings.isSaleNotificationsEnabled()) return
+                settings.setLastSalePing(System.currentTimeMillis())
+                if (isTest) SaleNotifications.postPingTest(this) else SaleChecks.checkSoon(this)
+            }
+            "coffee_event" -> {
+                if (!CoffeeChecks.isEnabled(this)) return
+                if (isTest) CoffeeNotifications.postWebhookTest(this) else CoffeeChecks.onPush(this)
+            }
+        }
     }
 
     // Topics belong to the token
     override fun onNewToken(token: String) {
         val settings = SettingsRepository(this)
         settings.setSalePushSubscribed(false)
+        settings.setCoffeePushSubscribed(false)
         if (settings.isSaleNotificationsEnabled()) SaleChecks.schedule(this)
+        if (settings.isCoffeeNotificationsEnabled()) CoffeeChecks.schedule(this)
     }
 }

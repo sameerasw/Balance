@@ -60,6 +60,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sameerasw.balance.coffee.CoffeeViewModel
+import com.sameerasw.balance.coffee.notifications.CoffeeNotifications
+import com.sameerasw.balance.coffee.ui.CoffeePage
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.GumroadViewModel
@@ -110,6 +113,7 @@ class MainActivity : AppCompatActivity() {
     private val widgetOpenPayouts = mutableStateOf(false)
     private val notificationOpenSales = mutableStateOf(false)
     private val notificationOpenSponsors = mutableStateOf(false)
+    private val notificationOpenCoffee = mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -128,6 +132,10 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra(SponsorNotifications.EXTRA_OPEN_SPONSORS, false) == true) {
             intent.removeExtra(SponsorNotifications.EXTRA_OPEN_SPONSORS)
             notificationOpenSponsors.value = true
+        }
+        if (intent?.getBooleanExtra(CoffeeNotifications.EXTRA_OPEN_COFFEE, false) == true) {
+            intent.removeExtra(CoffeeNotifications.EXTRA_OPEN_COFFEE)
+            notificationOpenCoffee.value = true
         }
         val type = intent?.getStringExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE) ?: return
         intent.removeExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE)
@@ -167,6 +175,7 @@ class MainActivity : AppCompatActivity() {
             val viewModel: MainViewModel = viewModel()
             val gumroadViewModel: GumroadViewModel = viewModel()
             val sponsorsViewModel: SponsorsViewModel = viewModel()
+            val coffeeViewModel: CoffeeViewModel = viewModel()
 
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
@@ -220,9 +229,16 @@ class MainActivity : AppCompatActivity() {
 
             val isGumroadConnected = gumroadViewModel.isConnected
             val savedSponsors by sponsorsViewModel.saved.collectAsState()
-            // Null until GitHub is connected
-            val sponsorsPage = if (savedSponsors != null) SPONSORS_PAGE else null
-            val tabs = listOfNotNull(SettingsTab.BALANCE, SettingsTab.GUMROAD, SettingsTab.SPONSORS.takeIf { sponsorsPage != null }).map { it.toolbarTab }
+            // GitHub and Buy Me a Coffee only get a page once connected
+            val tabs =
+                listOfNotNull(
+                    SettingsTab.BALANCE,
+                    SettingsTab.GUMROAD,
+                    SettingsTab.SPONSORS.takeIf { savedSponsors != null },
+                    SettingsTab.COFFEE.takeIf { coffeeViewModel.isConnected },
+                )
+            val sponsorsPage = tabs.indexOf(SettingsTab.SPONSORS).takeIf { it >= 0 }
+            val coffeePage = tabs.indexOf(SettingsTab.COFFEE).takeIf { it >= 0 }
             val pagerState = rememberPagerState { tabs.size }
             val scope = rememberCoroutineScope()
             var gumroadSection by remember { mutableStateOf(GumroadSection.PAYOUTS) }
@@ -280,6 +296,14 @@ class MainActivity : AppCompatActivity() {
                 if (isSponsorsPending) {
                     if (sponsorsPage != null) pagerState.scrollToPage(sponsorsPage)
                     notificationOpenSponsors.value = false
+                    sheetTarget = null
+                }
+            }
+            val isCoffeePending = notificationOpenCoffee.value
+            LaunchedEffect(isCoffeePending) {
+                if (isCoffeePending) {
+                    if (coffeePage != null) pagerState.scrollToPage(coffeePage)
+                    notificationOpenCoffee.value = false
                     sheetTarget = null
                 }
             }
@@ -395,6 +419,12 @@ class MainActivity : AppCompatActivity() {
                                         onPayoutClick = { openTarget(payoutTarget(it.key, fromPayoutsPage = true)) },
                                         modifier = scrollContentModifier,
                                     )
+                                } else if (page == coffeePage) {
+                                    CoffeePage(
+                                        viewModel = coffeeViewModel,
+                                        isActive = pagerState.settledPage == page,
+                                        modifier = scrollContentModifier,
+                                    )
                                 } else if (!isGumroadConnected) {
                                     ConnectPage(
                                         isConnecting = gumroadViewModel.isConnecting,
@@ -426,16 +456,11 @@ class MainActivity : AppCompatActivity() {
 
                             val openSettings = {
                                 isFabMenuOpen = false
-                                context.startActivity(
-                                    when (pagerState.currentPage) {
-                                        HOME_PAGE -> SettingsActivity.intent(context, SettingsTab.BALANCE)
-                                        sponsorsPage -> SettingsActivity.intent(context, SettingsTab.SPONSORS)
-                                        else -> SettingsActivity.intent(context, SettingsTab.GUMROAD)
-                                    },
-                                )
+                                val tab = tabs.getOrNull(pagerState.currentPage) ?: SettingsTab.BALANCE
+                                context.startActivity(SettingsActivity.intent(context, tab))
                             }
                             PagerToolbar(
-                                tabs = tabs,
+                                tabs = tabs.map { it.toolbarTab },
                                 position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                                 onSelect = { page ->
                                     isFabMenuOpen = false
@@ -577,7 +602,6 @@ class MainActivity : AppCompatActivity() {
 
 private const val HOME_PAGE = 0
 private const val GUMROAD_PAGE = 1
-private const val SPONSORS_PAGE = 2
 
 // Matches BlurredScreen's own resting height, so nothing jumps when the override takes over.
 private val RESTING_BOTTOM_BLUR_EXTRA = 96.dp

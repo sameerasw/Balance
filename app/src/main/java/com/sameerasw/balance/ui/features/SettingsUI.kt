@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.sameerasw.balance.R
+import com.sameerasw.balance.coffee.ui.CoffeeSettings
 import com.sameerasw.balance.gumroad.ui.GumroadSettings
 import com.sameerasw.balance.sponsors.ui.SponsorsSettings
 import com.sameerasw.balance.ui.components.PagerToolbar
@@ -43,6 +44,7 @@ enum class SettingsTab(
     BALANCE(ToolbarTab(R.string.app_name, R.drawable.ic_stat_name)),
     GUMROAD(ToolbarTab(R.string.gumroad, R.drawable.ic_gumroad_glyph)),
     SPONSORS(ToolbarTab(R.string.sponsors_tab, R.drawable.brand_github)),
+    COFFEE(ToolbarTab(R.string.coffee_tab, R.drawable.rounded_local_cafe_24)),
     APP(ToolbarTab(R.string.settings_tab_app, R.drawable.rounded_settings_24)),
 }
 
@@ -65,6 +67,10 @@ fun BoxScope.SettingsScreen(
             SettingsTab.SPONSORS ->
                 SettingsPage(title = stringResource(R.string.sponsors_title), modifier = modifier) {
                     SponsorsSettings(isDeveloperModeEnabled)
+                }
+            SettingsTab.COFFEE ->
+                SettingsPage(title = stringResource(R.string.coffee_title), modifier = modifier) {
+                    CoffeeSettings(isDeveloperModeEnabled)
                 }
             SettingsTab.APP -> AppSettings(viewModel, modifier)
         }

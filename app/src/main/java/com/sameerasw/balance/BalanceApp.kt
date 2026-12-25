@@ -2,6 +2,7 @@ package com.sameerasw.balance
 
 import android.app.Application
 import android.content.Context
+import com.sameerasw.balance.coffee.notifications.CoffeeChecks
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.gumroad.notifications.SaleChecks
 import com.sameerasw.balance.sponsors.notifications.SponsorChecks
@@ -21,5 +22,6 @@ class BalanceApp : Application() {
         AppLock.init(this)
         if (SettingsRepository(this).isSaleNotificationsEnabled()) SaleChecks.schedule(this)
         if (SettingsRepository(this).isSponsorNotificationsEnabled()) SponsorChecks.schedule(this)
+        if (SettingsRepository(this).isCoffeeNotificationsEnabled()) CoffeeChecks.schedule(this)
     }
 }

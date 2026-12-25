@@ -1,5 +1,6 @@
 package com.sameerasw.balance.gumroad.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,15 +54,24 @@ fun ConnectPage(
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
-        ConnectForm(isConnecting = isConnecting, error = error, onConnect = onConnect)
+        TokenForm(
+            labelRes = R.string.gumroad_token_label,
+            helpRes = R.string.gumroad_token_help,
+            isConnecting = isConnecting,
+            error = error,
+            onConnect = onConnect,
+        )
     }
 }
 
 @Composable
-private fun ConnectForm(
+fun TokenForm(
+    @StringRes labelRes: Int,
+    @StringRes helpRes: Int,
     isConnecting: Boolean,
     error: String?,
     onConnect: (String) -> Unit,
+    @StringRes buttonRes: Int = R.string.gumroad_connect,
 ) {
     val view = LocalView.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -76,8 +86,8 @@ private fun ConnectForm(
     OutlinedTextField(
         value = token,
         onValueChange = { token = it },
-        label = { Text(stringResource(R.string.gumroad_token_label)) },
-        supportingText = { Text(error ?: stringResource(R.string.gumroad_token_help)) },
+        label = { Text(stringResource(labelRes)) },
+        supportingText = { Text(error ?: stringResource(helpRes)) },
         isError = error != null,
         singleLine = true,
         shape = MaterialTheme.shapes.large,
@@ -97,7 +107,7 @@ private fun ConnectForm(
         if (isConnecting) {
             LoadingIndicator(modifier = Modifier.size(32.dp))
         } else {
-            Text(text = stringResource(R.string.gumroad_connect))
+            Text(text = stringResource(buttonRes))
         }
     }
 }

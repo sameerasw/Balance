@@ -1,9 +1,6 @@
 package com.sameerasw.balance.sponsors.ui
 
-import android.Manifest
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -14,17 +11,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sameerasw.balance.R
 import com.sameerasw.balance.data.repository.SettingsRepository
-import com.sameerasw.balance.gumroad.notifications.SaleNotifications
 import com.sameerasw.balance.gumroad.ui.ConfirmDialog
 import com.sameerasw.balance.gumroad.ui.GumroadFormat
 import com.sameerasw.balance.sponsors.SponsorsViewModel
 import com.sameerasw.balance.sponsors.data.api.SponsorTierDto
 import com.sameerasw.balance.sponsors.notifications.SponsorChecks
 import com.sameerasw.balance.sponsors.notifications.SponsorNotifications
+import com.sameerasw.balance.ui.components.NotificationToggle
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.features.SectionLabel
@@ -37,6 +33,7 @@ fun SponsorsSettings(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val settings = remember { SettingsRepository(context) }
     val saved by viewModel.saved.collectAsState()
     var showSignIn by remember { mutableStateOf(false) }
     var showDisconnect by remember { mutableStateOf(false) }
@@ -71,7 +68,14 @@ fun SponsorsSettings(
     }
 
     SectionLabel(stringResource(R.string.gumroad_setting_notifications))
-    SponsorNotificationToggle()
+    NotificationToggle(
+        titleRes = R.string.sponsors_channel,
+        isInitiallyEnabled = settings.isSponsorNotificationsEnabled(),
+        onEnabledChange = {
+            settings.setSponsorNotificationsEnabled(it)
+            SponsorChecks.schedule(context)
+        },
+    )
 
     SectionLabel(stringResource(R.string.gumroad_setting_account))
     RoundedCardContainer {
@@ -106,39 +110,6 @@ fun SponsorsSettings(
                 viewModel.disconnect()
             },
             onDismiss = { showDisconnect = false },
-        )
-    }
-}
-
-@Composable
-private fun SponsorNotificationToggle() {
-    val context = LocalContext.current
-    val settings = remember { SettingsRepository(context) }
-    var hasPermission by remember { mutableStateOf(SaleNotifications.hasPermission(context)) }
-    var isEnabled by remember { mutableStateOf(settings.isSponsorNotificationsEnabled()) }
-    val setEnabled: (Boolean) -> Unit = { enabled ->
-        settings.setSponsorNotificationsEnabled(enabled)
-        isEnabled = enabled
-        SponsorChecks.schedule(context)
-    }
-    val permissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            hasPermission = granted
-            if (granted) setEnabled(true)
-        }
-    LifecycleResumeEffect(Unit) {
-        hasPermission = SaleNotifications.hasPermission(context)
-        onPauseOrDispose {}
-    }
-
-    RoundedCardContainer {
-        IconToggleItem(
-            iconRes = R.drawable.rounded_notifications_24,
-            title = stringResource(R.string.sponsors_channel),
-            isChecked = isEnabled && hasPermission,
-            onCheckedChange = { enabled ->
-                if (enabled && !hasPermission) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) else setEnabled(enabled)
-            },
         )
     }
 }

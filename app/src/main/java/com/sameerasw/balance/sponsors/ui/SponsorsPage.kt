@@ -6,20 +6,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +33,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.sameerasw.balance.R
 import com.sameerasw.balance.gumroad.data.GumroadPayout
@@ -55,9 +49,9 @@ import com.sameerasw.balance.sponsors.SponsorsViewModel
 import com.sameerasw.balance.sponsors.data.api.SavedSponsors
 import com.sameerasw.balance.sponsors.data.api.SponsorActivityDto
 import com.sameerasw.balance.sponsors.data.sponsorName
+import com.sameerasw.balance.ui.components.StatTile
 import com.sameerasw.balance.ui.features.SectionLabel
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
-import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.utils.FormatUtil
 
 @Composable
@@ -157,60 +151,20 @@ private fun SponsorTiles(saved: SavedSponsors) {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
     ) {
-        SponsorTile(
+        StatTile(
             iconRes = R.drawable.rounded_calendar_today_24,
             value = GumroadFormat.money(saved.monthlyIncomeCents, "USD"),
             label = stringResource(R.string.sponsors_monthly_income),
             containerColor = colors.secondaryContainer,
             contentColor = colors.onSecondaryContainer,
         )
-        SponsorTile(
+        StatTile(
             iconRes = R.drawable.rounded_heart_smile_24,
             value = FormatUtil.formatCount(saved.sponsorCount),
             label = stringResource(R.string.sponsors_active),
             containerColor = colors.tertiaryContainer,
             contentColor = colors.onTertiaryContainer,
         )
-    }
-}
-
-@Composable
-private fun RowScope.SponsorTile(
-    iconRes: Int,
-    value: String,
-    label: String,
-    containerColor: Color,
-    contentColor: Color,
-) {
-    Surface(
-        shape = MaterialTheme.shapes.extraLarge,
-        color = containerColor,
-        contentColor = contentColor,
-        modifier =
-            Modifier
-                .weight(1f)
-                .height(140.dp),
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Icon(painter = painterResource(id = iconRes), contentDescription = null, modifier = Modifier.size(24.dp))
-            Column {
-                Text(
-                    text = value,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontFamily = GoogleSansFlexRounded),
-                    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 28.sp),
-                    maxLines = 1,
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
     }
 }
 

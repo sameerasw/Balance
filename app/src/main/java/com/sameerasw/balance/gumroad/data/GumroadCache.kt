@@ -34,7 +34,9 @@ class GumroadCache(
         }
     }
 
-    fun clear() = listOf(SALES, PRODUCTS).forEach { file(it).delete() }
+    fun delete(name: String) = file(name).delete()
+
+    fun clear() = listOf(SALES, PRODUCTS).forEach(::delete)
 
     private fun file(name: String) = AtomicFile(File(directory, name))
 
