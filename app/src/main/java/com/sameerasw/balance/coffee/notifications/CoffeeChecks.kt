@@ -1,6 +1,7 @@
 package com.sameerasw.balance.coffee.notifications
 
 import android.content.Context
+import androidx.glance.appwidget.updateAll
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -17,6 +18,7 @@ import com.sameerasw.balance.coffee.data.CoffeeException
 import com.sameerasw.balance.coffee.data.CoffeeRepository
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.gumroad.notifications.SalePush
+import com.sameerasw.balance.widget.SummaryWidget
 import java.util.concurrent.TimeUnit
 
 object CoffeeChecks {
@@ -63,6 +65,7 @@ object CoffeeChecks {
     suspend fun refresh(context: Context): Boolean {
         val support = CoffeeRepository.getInstance(context).refresh()
         if (isEnabled(context)) CoffeeNotifications.post(context, support)
+        SummaryWidget().updateAll(context)
         return support.isNotEmpty()
     }
 

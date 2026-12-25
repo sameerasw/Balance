@@ -53,6 +53,18 @@ class WidgetSummaryTest {
     }
 
     @Test
+    fun listsGitHubPayoutsWithoutCountingThemAsGumroads() {
+        val gumroad = GumroadPayout("upcoming", 17_001, "USD", "payable", at(12, 29), null, null, null, isUpcoming = true)
+        val github = GumroadPayout("github_2026-12-27", 5_000, "USD", "processing", at(12, 27), null, null, null, isUpcoming = true)
+        val summary =
+            WidgetSummary.from(emptyList(), emptyList(), emptyList(), listOf(gumroad), emptySet(), now, zone, sponsorPayouts = listOf(github))
+
+        assertEquals(listOf(github, gumroad), summary.openPayouts)
+        assertEquals(listOf(github, gumroad), summary.upcoming.map { it.payout })
+        assertEquals(17_001L, summary.gumroad?.available?.cents)
+    }
+
+    @Test
     fun showsPayoutsOnTheirWayBeforeUpcomingOnes() {
         fun payout(
             key: String,

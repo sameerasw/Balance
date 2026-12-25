@@ -1,6 +1,11 @@
 package com.sameerasw.balance.widget
 
 import android.content.Context
+import com.sameerasw.balance.coffee.data.CoffeeEvents
+import com.sameerasw.balance.coffee.data.CoffeeRepository
+import com.sameerasw.balance.coffee.data.CoffeeTotals
+import com.sameerasw.balance.coffee.data.api.CoffeeEventDto
+import com.sameerasw.balance.coffee.data.isActiveSubscription
 import com.sameerasw.balance.data.repository.CategoryRepository
 import com.sameerasw.balance.data.repository.RecurringTransactionRepository
 import com.sameerasw.balance.data.repository.TransactionRepository
@@ -11,11 +16,16 @@ import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.data.GumroadPayout
 import com.sameerasw.balance.gumroad.data.GumroadRepository
 import com.sameerasw.balance.gumroad.data.PayoutMatcher
+import com.sameerasw.balance.gumroad.data.PayoutSource
+import com.sameerasw.balance.sponsors.data.SponsorsRepository
+import com.sameerasw.balance.sponsors.data.api.SavedSponsors
+import com.sameerasw.balance.sponsors.data.api.SponsorActivityDto
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 
 data class WidgetSummary(
     val balanceCents: Long,
@@ -27,6 +37,9 @@ data class WidgetSummary(
     val upcoming: List<Entry>,
     val spending: List<Spending>,
     val recent: List<Entry>,
+    // Null until connected
+    val sponsors: Sponsors? = null,
+    val coffee: Coffee? = null,
 ) {
     // A blank title falls back to a label in the widget
     data class Entry(
@@ -42,6 +55,18 @@ data class WidgetSummary(
         // Null when nothing is waiting to be paid out
         val available: Money?,
         val receivedThisMonth: Money,
+    )
+
+    data class Sponsors(
+        val nextPayout: GumroadPayout?,
+        val monthlyIncome: Money,
+        val sponsorCount: Int,
+        val recent: List<SponsorActivityDto>,
+    )
+
+    data class Coffee(
+        val totals: CoffeeTotals,
+        val recent: List<CoffeeEventDto>,
     )
 
     data class Money(
@@ -60,19 +85,59 @@ data class WidgetSummary(
         private const val DAY_MS = 24 * 60 * 60 * 1000L
         private const val UPCOMING_WINDOW_MS = 30 * DAY_MS
         private const val MAX_ENTRIES = 10
+        private const val SPONSORS_CURRENCY = "USD"
 
         fun observe(context: Context): Flow<WidgetSummary> {
             val gumroad = GumroadRepository.getInstance(context)
+            val sponsors = SponsorsRepository.getInstance(context)
+            val coffee = CoffeeRepository.getInstance(context)
+            val transactions = TransactionRepository(context).observeTransactions()
+            val payouts =
+                combine(gumroad.observePayouts(), sponsors.payouts, gumroad.observeDismissed()) { fromGumroad, fromSponsors, dismissed ->
+                    Triple(fromGumroad, fromSponsors, dismissed)
+                }
+            val balance =
+                combine(
+                    transactions,
+                    CategoryRepository(context).observeCategories(),
+                    RecurringTransactionRepository(context).observeRules(),
+                    payouts,
+                ) { latest, categories, rules, (gumroadPayouts, sponsorPayouts, dismissed) ->
+                    from(latest, categories, rules, gumroadPayouts, dismissed, System.currentTimeMillis(), sponsorPayouts = sponsorPayouts)
+                }
             return combine(
-                TransactionRepository(context).observeTransactions(),
-                CategoryRepository(context).observeCategories(),
-                RecurringTransactionRepository(context).observeRules(),
-                gumroad.observePayouts(),
-                gumroad.observeDismissed(),
-            ) { transactions, categories, rules, payouts, dismissed ->
-                from(transactions, categories, rules, payouts, dismissed, System.currentTimeMillis())
+                balance,
+                sponsors.saved,
+                sponsors.payouts,
+                coffee.events.onStart { coffee.loadSaved() },
+                coffee.observeConnected(),
+            ) { summary, savedSponsors, sponsorPayouts, coffeeEvents, isCoffeeConnected ->
+                summary.copy(
+                    sponsors = savedSponsors?.let { sponsorsOf(it, sponsorPayouts) },
+                    coffee = if (isCoffeeConnected) coffeeOf(coffeeEvents.orEmpty(), YearMonth.now()) else null,
+                )
             }
         }
+
+        fun sponsorsOf(
+            saved: SavedSponsors,
+            payouts: List<GumroadPayout>,
+        ): Sponsors =
+            Sponsors(
+                nextPayout = payouts.firstOrNull { it.isUpcoming },
+                monthlyIncome = Money(saved.monthlyIncomeCents, SPONSORS_CURRENCY),
+                sponsorCount = saved.sponsorCount,
+                recent = saved.recent.take(MAX_ENTRIES),
+            )
+
+        fun coffeeOf(
+            events: List<CoffeeEventDto>,
+            month: YearMonth,
+        ): Coffee =
+            Coffee(
+                totals = CoffeeEvents.totals(events, month),
+                recent = events.filter { it.status == "succeeded" || it.isActiveSubscription }.take(MAX_ENTRIES),
+            )
 
         fun from(
             transactions: List<Transaction>,
@@ -82,6 +147,7 @@ data class WidgetSummary(
             dismissed: Set<String>,
             now: Long,
             zone: ZoneId = ZoneId.systemDefault(),
+            sponsorPayouts: List<GumroadPayout> = emptyList(),
         ): WidgetSummary {
             val categoriesById = categories.associateBy { it.id }
 
@@ -100,7 +166,7 @@ data class WidgetSummary(
                 transactions.filter { monthOf(it.timestamp) == month }.partition { it.type == TransactionType.DEPOSIT }
             val outCents = withdrawals.sumOf { it.amountCents }
 
-            val openPayouts = PayoutMatcher.forTimeline(payouts, transactions, dismissed, now).filterNot { it.isCompleted }.sortedBy { it.createdAt }
+            val openPayouts = PayoutMatcher.forTimeline(payouts + sponsorPayouts, transactions, dismissed, now).filterNot { it.isCompleted }.sortedBy { it.createdAt }
             val payoutEntries =
                 openPayouts.map { Entry(title = "", amountCents = it.amountCents, isDeposit = true, timestamp = it.createdAt, payout = it) }
             val ruleEntries =
@@ -121,7 +187,7 @@ data class WidgetSummary(
                 inCents = deposits.sumOf { it.amountCents },
                 outCents = outCents,
                 openPayouts = openPayouts,
-                gumroad = gumroadOf(openPayouts, payouts, month, ::monthOf),
+                gumroad = gumroadOf(openPayouts.filter { it.source == PayoutSource.GUMROAD }, payouts, month, ::monthOf),
                 upcoming = (payoutEntries + ruleEntries).sortedBy { it.timestamp }.take(MAX_ENTRIES),
                 spending =
                     withdrawals

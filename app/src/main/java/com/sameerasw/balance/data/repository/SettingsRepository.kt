@@ -3,7 +3,12 @@ package com.sameerasw.balance.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.sameerasw.balance.widget.WidgetPages
 import java.time.LocalDate
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 
 class SettingsRepository(context: Context) {
     private val prefs: SharedPreferences =
@@ -139,6 +144,20 @@ class SettingsRepository(context: Context) {
         prefs.edit { putBoolean(KEY_COFFEE_PUSH_SUBSCRIBED, subscribed) }
     }
 
+    fun widgetPages(): WidgetPages = WidgetPages.parse(prefs.getString(KEY_WIDGET_PAGES, null))
+
+    fun setWidgetPages(pages: WidgetPages) {
+        prefs.edit { putString(KEY_WIDGET_PAGES, pages.serialize()) }
+    }
+
+    fun observeWidgetPages(): Flow<WidgetPages> =
+        callbackFlow {
+            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == KEY_WIDGET_PAGES) trySend(widgetPages()) }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            trySend(widgetPages())
+            awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }.conflate()
+
     // USD cents; 0 notifies for every sale.
     fun saleMinimumCents(): Long = prefs.getLong(KEY_SALE_MINIMUM, 0L)
 
@@ -170,6 +189,7 @@ class SettingsRepository(context: Context) {
         const val KEY_SPONSOR_NOTIFICATIONS = "github_sponsor_notifications"
         const val KEY_COFFEE_NOTIFICATIONS = "coffee_notifications"
         const val KEY_COFFEE_PUSH_SUBSCRIBED = "coffee_push_subscribed"
+        const val KEY_WIDGET_PAGES = "summary_widget_pages"
         const val KEY_SALE_MINIMUM = "gumroad_sale_minimum_cents"
     }
 }

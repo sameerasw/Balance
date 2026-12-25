@@ -51,14 +51,31 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.sameerasw.balance.MainActivity
 import com.sameerasw.balance.R
+import com.sameerasw.balance.coffee.data.CoffeeException
+import com.sameerasw.balance.coffee.data.CoffeeRepository
+import com.sameerasw.balance.coffee.data.atMillis
+import com.sameerasw.balance.coffee.notifications.CoffeeChecks
+import com.sameerasw.balance.coffee.notifications.CoffeeNotifications
+import com.sameerasw.balance.coffee.ui.amountLabel
+import com.sameerasw.balance.coffee.ui.supportLabel
+import com.sameerasw.balance.coffee.ui.supporterName
+import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.data.GumroadException
 import com.sameerasw.balance.gumroad.data.GumroadPayout
 import com.sameerasw.balance.gumroad.data.GumroadRepository
+import com.sameerasw.balance.gumroad.data.PayoutSource
 import com.sameerasw.balance.gumroad.ui.GumroadFormat
 import com.sameerasw.balance.gumroad.ui.statusRes
 import com.sameerasw.balance.gumroad.widget.GumroadWidget
+import com.sameerasw.balance.sponsors.data.SponsorsException
+import com.sameerasw.balance.sponsors.data.SponsorsRepository
+import com.sameerasw.balance.sponsors.data.createdMillis
+import com.sameerasw.balance.sponsors.data.sponsorName
+import com.sameerasw.balance.sponsors.notifications.SponsorChecks
+import com.sameerasw.balance.sponsors.notifications.SponsorNotifications
+import com.sameerasw.balance.sponsors.ui.tierLabel
 import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.utils.FormatUtil
 import kotlinx.coroutines.flow.first
@@ -72,17 +89,34 @@ class SummaryWidget : GlanceAppWidget() {
     ) {
         val summaries = WidgetSummary.observe(context)
         val initial = summaries.first()
+        val settings = SettingsRepository(context)
+        val pageSettings = settings.observeWidgetPages()
+        val initialPages = settings.widgetPages()
         provideContent {
+            val pages by pageSettings.collectAsState(initialPages)
             // Collected here since an update to a running session recomposes without calling provideGlance again
             val summary by summaries.collectAsState(initial)
-            LaunchedEffect(Unit) {
-                try {
-                    GumroadRepository.getInstance(context).sync()
-                } catch (_: GumroadException) {
-                }
-            }
-            GlanceTheme { Pages(summary) }
+            LaunchedEffect(Unit) { refreshSources(context) }
+            GlanceTheme { Pages(summary, pages.visible) }
         }
+    }
+}
+
+// Each one only loads when its saved data is old, and one failing doesn't hold back the others.
+private suspend fun refreshSources(context: Context) {
+    try {
+        GumroadRepository.getInstance(context).sync()
+    } catch (_: GumroadException) {
+    }
+    val sponsors = SponsorsRepository.getInstance(context)
+    try {
+        if (sponsors.isConnected && sponsors.isRefreshDue) SponsorChecks.refresh(context)
+    } catch (_: SponsorsException) {
+    }
+    val coffee = CoffeeRepository.getInstance(context)
+    try {
+        if (coffee.isConnected && coffee.isRefreshDue) CoffeeChecks.refresh(context)
+    } catch (_: CoffeeException) {
     }
 }
 
@@ -90,21 +124,25 @@ class SummaryWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SummaryWidget()
 }
 
-private enum class SummaryPage { OVERVIEW, GUMROAD, UPCOMING, RECENT, MONTH }
-
 @Composable
-private fun Pages(summary: WidgetSummary) {
+private fun Pages(
+    summary: WidgetSummary,
+    visiblePages: List<SummaryPage>,
+) {
     val size = LocalSize.current
     val pages =
-        SummaryPage.entries.filter { page ->
-            when (page) {
-                SummaryPage.OVERVIEW -> true
-                SummaryPage.GUMROAD -> summary.gumroad != null
-                SummaryPage.MONTH -> summary.spending.isNotEmpty()
-                SummaryPage.UPCOMING -> summary.upcoming.isNotEmpty()
-                SummaryPage.RECENT -> summary.recent.isNotEmpty()
-            }
-        }
+        visiblePages
+            .filter { page ->
+                when (page) {
+                    SummaryPage.OVERVIEW -> true
+                    SummaryPage.GUMROAD -> summary.gumroad != null
+                    SummaryPage.GITHUB -> summary.sponsors != null
+                    SummaryPage.COFFEE -> summary.coffee != null
+                    SummaryPage.MONTH -> summary.spending.isNotEmpty()
+                    SummaryPage.UPCOMING -> summary.upcoming.isNotEmpty()
+                    SummaryPage.RECENT -> summary.recent.isNotEmpty()
+                }
+            }.ifEmpty { listOf(SummaryPage.OVERVIEW) }
     val scrollMode =
         if (Build.VERSION.SDK_INT >= 37) VerticalScrollMode.SnapScrollMatchHeight(size.height) else VerticalScrollMode.Normal
 
@@ -126,7 +164,11 @@ private fun Pages(summary: WidgetSummary) {
                     val content = DpSize(size.width - PAGE_PADDING * 2, size.height - PAGE_PADDING * 2)
                     when (page) {
                         SummaryPage.OVERVIEW -> OverviewPage(summary, content)
-                        SummaryPage.GUMROAD -> summary.gumroad?.let { GumroadPage(it, summary.openPayouts, content) }
+                        SummaryPage.GUMROAD -> summary.gumroad?.let { gumroad ->
+                            GumroadPage(gumroad, summary.openPayouts.filter { it.source == PayoutSource.GUMROAD }, content)
+                        }
+                        SummaryPage.GITHUB -> summary.sponsors?.let { SponsorsPage(it, content) }
+                        SummaryPage.COFFEE -> summary.coffee?.let { CoffeePage(it, content) }
                         SummaryPage.MONTH -> MonthPage(summary, content)
                         SummaryPage.UPCOMING -> EntriesPage(R.string.summary_widget_upcoming, summary.upcoming, content, isMuted = true)
                         SummaryPage.RECENT -> EntriesPage(R.string.summary_widget_recent, summary.recent, content, isMuted = false)
@@ -287,19 +329,23 @@ private fun PayoutTile(
     val content = GlanceTheme.colors.onTertiaryContainer
     val maxWidth = size.width - TILE_PADDING * 2
     val shown = payouts.take(if (size.height >= TWO_PAYOUTS_HEIGHT) 2 else 1)
+    val isMixed = shown.distinctBy { it.source }.size > 1
     Column(
         modifier =
             modifier
                 .shape(GROUP_CORNER, GlanceTheme.colors.tertiaryContainer)
-                .clickable(actionStartActivity(openIntent(context, opensPayouts = true)))
+                .clickable(actionStartActivity(openIntent(context, payouts.first().source.widgetExtra)))
                 .padding(TILE_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (size.height >= if (shown.size > 1) TWO_PAYOUTS_LABELLED_HEIGHT else LABELLED_TILE_HEIGHT) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(provider = ImageProvider(R.drawable.ic_gumroad), contentDescription = null, modifier = GlanceModifier.size(22.dp))
-                Spacer(modifier = GlanceModifier.width(8.dp))
-                Label(context.getString(R.string.gumroad), content, maxWidth - 30.dp, sizeSp = 14f)
+                if (!isMixed) {
+                    SourceIcon(shown.first().source, 22.dp)
+                    Spacer(modifier = GlanceModifier.width(8.dp))
+                }
+                val title = if (isMixed) R.string.gumroad_tab_payouts else shown.first().source.nameRes
+                Label(context.getString(title), content, maxWidth - 30.dp, sizeSp = 14f)
             }
             Spacer(modifier = GlanceModifier.height(8.dp))
         }
@@ -312,8 +358,9 @@ private fun PayoutTile(
                 maxWidth = maxWidth,
             )
             val date = FormatUtil.formatDate(payout.createdAt)
+            val detail = if (payout.isUpcoming && !payout.isPaused) date else context.getString(payout.statusRes())
             Label(
-                if (payout.isUpcoming && !payout.isPaused) date else context.getString(payout.statusRes()),
+                if (isMixed) "${context.getString(payout.source.nameRes)} · $detail" else detail,
                 content,
                 maxWidth,
                 sizeSp = 12f,
@@ -382,7 +429,7 @@ private fun GumroadPage(
             if (gumroad.available != null || showsMonth) Spacer(modifier = GlanceModifier.height(GAP))
             Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight().cornerRadius(GROUP_CORNER)) {
                 rows.forEachIndexed { index, payout ->
-                    ListRow(index, GlanceModifier.fillMaxWidth().defaultWeight(), opensPayouts = true) { PayoutContent(payout, size.width) }
+                    ListRow(index, GlanceModifier.fillMaxWidth().defaultWeight(), extra = GumroadWidget.EXTRA_OPEN_PAYOUTS) { PayoutContent(payout, size.width) }
                 }
             }
         }
@@ -397,6 +444,7 @@ private fun MoneyTile(
     content: ColorProvider,
     width: Dp,
     modifier: GlanceModifier,
+    extra: String = GumroadWidget.EXTRA_OPEN_PAYOUTS,
     icon: @Composable () -> Unit,
 ) {
     val textWidth = width - MONEY_TILE_PADDING * 2 - MONEY_ICON_SIZE - 16.dp
@@ -404,7 +452,7 @@ private fun MoneyTile(
         modifier =
             modifier
                 .shape(GROUP_CORNER, container)
-                .clickable(actionStartActivity(openIntent(LocalContext.current, opensPayouts = true)))
+                .clickable(actionStartActivity(openIntent(LocalContext.current, extra)))
                 .padding(horizontal = MONEY_TILE_PADDING),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -442,6 +490,207 @@ private fun RowScope.PayoutContent(
     }
     Amount(GumroadFormat.money(payout.amountCents, payout.currency), sizeSp = 17f, color = colors.onSurface, maxWidth = amountWidth)
 }
+
+@Composable
+private fun SponsorsPage(
+    sponsors: WidgetSummary.Sponsors,
+    size: DpSize,
+) {
+    val context = LocalContext.current
+    IntegrationPage(
+        size = size,
+        extra = SponsorNotifications.EXTRA_OPEN_SPONSORS,
+        headline =
+            sponsors.nextPayout?.let {
+                Headline("${context.getString(it.statusRes())} · ${FormatUtil.formatDate(it.createdAt)}", WidgetSummary.Money(it.amountCents, it.currency))
+            },
+        stats =
+            listOf(
+                context.getString(R.string.sponsors_monthly_income) to GumroadFormat.money(sponsors.monthlyIncome.cents, sponsors.monthlyIncome.currency),
+                context.getString(R.string.sponsors_active) to FormatUtil.formatCount(sponsors.sponsorCount),
+            ),
+        people =
+            sponsors.recent.map {
+                Person(
+                    name = it.sponsorName ?: context.getString(R.string.sponsors_private),
+                    detail = it.createdMillis?.let { millis -> FormatUtil.formatDate(millis) }.orEmpty(),
+                    amount = context.tierLabel(it.sponsorsTier),
+                )
+            },
+        rowIconRes = R.drawable.rounded_heart_smile_24,
+    ) { SourceIcon(PayoutSource.GITHUB, MONEY_ICON_SIZE) }
+}
+
+@Composable
+private fun CoffeePage(
+    coffee: WidgetSummary.Coffee,
+    size: DpSize,
+) {
+    val context = LocalContext.current
+    val totals = coffee.totals
+    IntegrationPage(
+        size = size,
+        extra = CoffeeNotifications.EXTRA_OPEN_COFFEE,
+        headline = Headline(context.getString(R.string.island_this_month), WidgetSummary.Money(totals.monthCents, totals.currency)),
+        stats =
+            listOf(
+                context.getString(R.string.coffee_recurring) to GumroadFormat.money(totals.recurringCents, totals.currency),
+                context.getString(R.string.coffee_members) to FormatUtil.formatCount(totals.activeMembers),
+            ),
+        people =
+            coffee.recent.map {
+                Person(
+                    name = context.supporterName(it),
+                    detail = "${context.supportLabel(it)} · ${FormatUtil.formatDate(it.atMillis)}",
+                    amount = context.amountLabel(it),
+                )
+            },
+        rowIconRes = R.drawable.rounded_local_cafe_24,
+    ) { IconBadge(R.drawable.rounded_local_cafe_24, MONEY_ICON_SIZE, GlanceTheme.colors.tertiary, GlanceTheme.colors.onTertiary) }
+}
+
+private class Headline(
+    val label: String,
+    val money: WidgetSummary.Money,
+)
+
+private class Person(
+    val name: String,
+    val detail: String,
+    val amount: String,
+)
+
+// A headline amount, two smaller numbers, and as many recent people as fit below.
+@Composable
+private fun IntegrationPage(
+    size: DpSize,
+    extra: String,
+    headline: Headline?,
+    stats: List<Pair<String, String>>,
+    people: List<Person>,
+    rowIconRes: Int,
+    icon: @Composable () -> Unit,
+) {
+    val colors = GlanceTheme.colors
+    val afterHeadline = if (headline != null) size.height - MONEY_TILE_HEIGHT - GAP else size.height
+    val showsStats = headline == null || afterHeadline >= STAT_TILE_HEIGHT
+    val rowsSpace = if (showsStats) afterHeadline - STAT_TILE_HEIGHT - GAP else afterHeadline
+    val rows = people.take((rowsSpace / (ROW_MIN_HEIGHT + ROW_GAP)).toInt().coerceIn(0, MAX_OPEN_PAYOUTS))
+
+    // Without rows below, the tiles share the page instead
+    fun fixedHeight(height: Dp) = height.takeIf { rows.isNotEmpty() }
+
+    Column(modifier = GlanceModifier.fillMaxSize()) {
+        if (headline != null) {
+            val modifier = GlanceModifier.fillMaxWidth()
+            MoneyTile(
+                label = headline.label,
+                money = headline.money,
+                container = colors.tertiaryContainer,
+                content = colors.onTertiaryContainer,
+                width = size.width,
+                modifier = fixedHeight(MONEY_TILE_HEIGHT)?.let { modifier.height(it) } ?: modifier.defaultWeight(),
+                extra = extra,
+                icon = icon,
+            )
+        }
+        if (showsStats) {
+            if (headline != null) Spacer(modifier = GlanceModifier.height(GAP))
+            val modifier = GlanceModifier.fillMaxWidth()
+            Row(modifier = fixedHeight(STAT_TILE_HEIGHT)?.let { modifier.height(it) } ?: modifier.defaultWeight()) {
+                stats.forEachIndexed { index, (label, value) ->
+                    if (index > 0) Spacer(modifier = GlanceModifier.width(GAP))
+                    val isFirst = index == 0
+                    StatTile(
+                        label = label,
+                        value = value,
+                        container = if (isFirst) colors.secondaryContainer else colors.primaryContainer,
+                        content = if (isFirst) colors.onSecondaryContainer else colors.onPrimaryContainer,
+                        width = (size.width - GAP) / 2,
+                        extra = extra,
+                        modifier = GlanceModifier.fillMaxHeight().defaultWeight(),
+                    )
+                }
+            }
+        }
+        if (rows.isNotEmpty()) {
+            Spacer(modifier = GlanceModifier.height(GAP))
+            Column(modifier = GlanceModifier.fillMaxWidth().defaultWeight().cornerRadius(GROUP_CORNER)) {
+                rows.forEachIndexed { index, person ->
+                    ListRow(index, GlanceModifier.fillMaxWidth().defaultWeight(), extra = extra) {
+                        IconBadge(rowIconRes, AVATAR_SIZE, colors.tertiaryContainer, colors.onTertiaryContainer)
+                        Spacer(modifier = GlanceModifier.width(10.dp))
+                        Column(modifier = GlanceModifier.defaultWeight()) {
+                            RowText(person.name, colors.onSurface, sizeSp = 15f)
+                            RowText(person.detail, colors.onSurfaceVariant, sizeSp = 12f)
+                        }
+                        Spacer(modifier = GlanceModifier.width(8.dp))
+                        RowText(person.amount, colors.onSurface, sizeSp = 15f)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(
+    label: String,
+    value: String,
+    container: ColorProvider,
+    content: ColorProvider,
+    width: Dp,
+    extra: String,
+    modifier: GlanceModifier,
+) {
+    val maxWidth = width - TILE_PADDING * 2
+    Column(
+        modifier =
+            modifier
+                .shape(GROUP_CORNER, container)
+                .clickable(actionStartActivity(openIntent(LocalContext.current, extra)))
+                .padding(horizontal = TILE_PADDING),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RowText(label, content, sizeSp = 12f)
+        Amount(value, sizeSp = 20f, color = content, maxWidth = maxWidth)
+    }
+}
+
+@Composable
+private fun IconBadge(
+    iconRes: Int,
+    size: Dp,
+    container: ColorProvider,
+    content: ColorProvider,
+) {
+    Box(
+        modifier = GlanceModifier.size(size).shape(size / 2, container),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(iconRes),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(content),
+            modifier = GlanceModifier.size(size * 0.6f),
+        )
+    }
+}
+
+@Composable
+private fun SourceIcon(
+    source: PayoutSource,
+    size: Dp,
+) {
+    if (source == PayoutSource.GITHUB) {
+        IconBadge(R.drawable.brand_github, size, GlanceTheme.colors.onSurface, GlanceTheme.colors.surface)
+    } else {
+        Image(provider = ImageProvider(R.drawable.ic_gumroad), contentDescription = null, modifier = GlanceModifier.size(size))
+    }
+}
+
+private val PayoutSource.nameRes: Int
+    get() = if (this == PayoutSource.GITHUB) R.string.sponsors_title else R.string.gumroad
 
 @Composable
 private fun MonthPage(
@@ -544,7 +793,7 @@ private fun EntriesPage(
                 ListRow(
                     index = index,
                     modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
-                    opensPayouts = entry.payout != null,
+                    extra = entry.payout?.source?.widgetExtra,
                 ) { EntryContent(entry, size.width, isMuted) }
             }
         }
@@ -561,7 +810,7 @@ private fun RowScope.EntryContent(
     val payout = entry.payout
     val title =
         when {
-            payout != null -> context.getString(R.string.gumroad)
+            payout != null -> context.getString(payout.source.nameRes)
             entry.title.isNotBlank() -> entry.title
             else -> context.getString(if (entry.isDeposit) R.string.transaction_type_deposit else R.string.transaction_type_withdraw)
         }
@@ -572,7 +821,7 @@ private fun RowScope.EntryContent(
     val amountWidth = textWidth * 0.45f
 
     if (payout != null) {
-        Image(provider = ImageProvider(R.drawable.ic_gumroad), contentDescription = null, modifier = GlanceModifier.size(AVATAR_SIZE))
+        SourceIcon(payout.source, AVATAR_SIZE)
     } else {
         Avatar(entry.category, title, entry.isDeposit)
     }
@@ -611,7 +860,7 @@ private fun PageHeader(
 private fun ListRow(
     index: Int,
     modifier: GlanceModifier,
-    opensPayouts: Boolean = false,
+    extra: String? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     // Padding rather than spacers between rows, as Glance containers hold at most 10 children
@@ -621,7 +870,7 @@ private fun ListRow(
                 GlanceModifier
                     .fillMaxSize()
                     .shape(4.dp, GlanceTheme.colors.surfaceVariant)
-                    .clickable(actionStartActivity(openIntent(LocalContext.current, opensPayouts)))
+                    .clickable(actionStartActivity(openIntent(LocalContext.current, extra)))
                     .padding(horizontal = ROW_PADDING),
             verticalAlignment = Alignment.CenterVertically,
             content = content,
@@ -722,11 +971,15 @@ private fun rowsFor(height: Dp): Int = ((bodyHeight(height) + ROW_GAP) / (ROW_MI
 
 private fun openIntent(
     context: Context,
-    opensPayouts: Boolean = false,
+    // Which page MainActivity should open
+    extra: String? = null,
 ): Intent =
     Intent(context, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        .putExtra(GumroadWidget.EXTRA_OPEN_PAYOUTS, opensPayouts)
+        .apply { if (extra != null) putExtra(extra, true) }
+
+private val PayoutSource.widgetExtra: String
+    get() = if (this == PayoutSource.GITHUB) SponsorNotifications.EXTRA_OPEN_SPONSORS else GumroadWidget.EXTRA_OPEN_PAYOUTS
 
 private val IN_COLOR = dayNightColor(day = Color(0xFF2E7D32), night = Color(0xFFA5D6A7))
 private val OUT_COLOR = dayNightColor(day = Color(0xFFC62828), night = Color(0xFFEF9A9A))
@@ -755,6 +1008,7 @@ private val TWO_PAYOUTS_HEIGHT = 116.dp
 private val TWO_PAYOUTS_LABELLED_HEIGHT = 146.dp
 private val DONUT_MIN_HEIGHT = 110.dp
 private val MONEY_TILE_HEIGHT = 72.dp
+private val STAT_TILE_HEIGHT = 60.dp
 private val MONEY_TILE_PADDING = 16.dp
 private val MONEY_ICON_SIZE = 40.dp
 private const val MAX_OPEN_PAYOUTS = 3

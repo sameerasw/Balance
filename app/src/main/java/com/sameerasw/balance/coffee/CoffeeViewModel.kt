@@ -4,11 +4,13 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sameerasw.balance.coffee.data.CoffeeException
 import com.sameerasw.balance.coffee.data.CoffeeRepository
 import com.sameerasw.balance.coffee.notifications.CoffeeChecks
+import com.sameerasw.balance.widget.SummaryWidget
 import kotlinx.coroutines.launch
 
 class CoffeeViewModel(application: Application) : AndroidViewModel(application) {
@@ -39,6 +41,7 @@ class CoffeeViewModel(application: Application) : AndroidViewModel(application) 
         load {
             repository.connect(key.trim())
             CoffeeChecks.schedule(getApplication())
+            SummaryWidget().updateAll(getApplication())
         }
     }
 
@@ -57,6 +60,7 @@ class CoffeeViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             try {
                 repository.importPast(token)
+                SummaryWidget().updateAll(getApplication())
                 onDone()
             } catch (e: CoffeeException) {
                 importError = e.message
@@ -70,6 +74,7 @@ class CoffeeViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             repository.disconnect()
             CoffeeChecks.cancel(getApplication())
+            SummaryWidget().updateAll(getApplication())
             error = null
         }
     }

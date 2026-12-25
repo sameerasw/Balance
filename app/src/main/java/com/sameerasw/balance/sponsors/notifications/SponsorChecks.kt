@@ -1,6 +1,7 @@
 package com.sameerasw.balance.sponsors.notifications
 
 import android.content.Context
+import androidx.glance.appwidget.updateAll
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -11,6 +12,7 @@ import androidx.work.WorkerParameters
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.sponsors.data.SponsorsException
 import com.sameerasw.balance.sponsors.data.SponsorsRepository
+import com.sameerasw.balance.widget.SummaryWidget
 import java.util.concurrent.TimeUnit
 
 object SponsorChecks {
@@ -35,6 +37,7 @@ object SponsorChecks {
     suspend fun refresh(context: Context) {
         val newSponsors = SponsorsRepository.getInstance(context).refresh()
         if (isEnabled(context)) SponsorNotifications.post(context, newSponsors)
+        SummaryWidget().updateAll(context)
     }
 
     internal fun isEnabled(context: Context): Boolean =

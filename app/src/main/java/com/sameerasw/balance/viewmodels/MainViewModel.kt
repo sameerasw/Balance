@@ -27,6 +27,7 @@ import com.sameerasw.balance.utils.CategoryImageStore
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import com.sameerasw.balance.widget.SummaryWidget
+import com.sameerasw.balance.widget.WidgetPages
 import com.sameerasw.balance.widget.Widgets
 import java.time.Instant
 import java.time.YearMonth
@@ -353,6 +354,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             categoryRepository.deleteCategory(id)
             CategoryImageStore.delete(app, image)
         }
+    }
+
+    fun setWidgetPages(pages: WidgetPages) {
+        SettingsRepository(getApplication()).setWidgetPages(pages)
+        viewModelScope.launch { SummaryWidget().updateAll(getApplication()) }
     }
 
     fun check(context: Context) {

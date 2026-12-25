@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sameerasw.balance.sponsors.data.GitHubSignIn
@@ -11,6 +12,7 @@ import com.sameerasw.balance.sponsors.data.SignInCode
 import com.sameerasw.balance.sponsors.data.SponsorsException
 import com.sameerasw.balance.sponsors.data.SponsorsRepository
 import com.sameerasw.balance.sponsors.notifications.SponsorChecks
+import com.sameerasw.balance.widget.SummaryWidget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -38,6 +40,7 @@ class SponsorsViewModel(application: Application) : AndroidViewModel(application
                     signInCode = code
                     repository.connect(signIn.awaitToken(code))
                     SponsorChecks.schedule(getApplication())
+                    SummaryWidget().updateAll(getApplication())
                 } finally {
                     signInCode = null
                 }
@@ -58,6 +61,7 @@ class SponsorsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.disconnect()
             SponsorChecks.cancel(getApplication())
+            SummaryWidget().updateAll(getApplication())
             error = null
         }
     }

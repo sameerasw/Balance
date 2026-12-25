@@ -249,6 +249,12 @@
     <string name="gumroad_island_available">Next payout</string>
     <string name="gumroad_island_last">Last payout</string>
     <string name="summary_widget_description">Your balance, this month and what\'s coming up</string>
+    <string name="widget_pages_title">Widget pages</string>
+    <string name="widget_page_overview">Overview</string>
+    <string name="widget_pages_hidden">Hidden from widget</string>
+    <string name="widget_pages_hidden_hint">Drag pages here to hide them from the widget</string>
+    <string name="widget_pages_hide">Hide</string>
+    <string name="widget_pages_show">Show</string>
     <string name="summary_widget_upcoming">Upcoming</string>
     <string name="summary_widget_recent">Recent</string>
     <string name="summary_widget_available">Available balance</string>
