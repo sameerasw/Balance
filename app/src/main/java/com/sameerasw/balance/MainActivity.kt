@@ -62,8 +62,6 @@ import com.sameerasw.balance.gumroad.GumroadViewModel
 import com.sameerasw.balance.gumroad.notifications.SaleNotifications
 import com.sameerasw.balance.gumroad.ui.ConnectPage
 import com.sameerasw.balance.gumroad.ui.GumroadTab
-import com.sameerasw.balance.gumroad.ui.GumroadToolbar
-import com.sameerasw.balance.gumroad.ui.GumroadToolbarBottomInset
 import com.sameerasw.balance.gumroad.ui.PayoutsPage
 import com.sameerasw.balance.gumroad.ui.SalesPage
 import com.sameerasw.balance.gumroad.widget.GumroadWidget
@@ -75,8 +73,11 @@ import com.sameerasw.balance.ui.components.LockScreen
 import com.sameerasw.balance.ui.components.NewTransactionButtons
 import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
 import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
+import com.sameerasw.balance.ui.components.PagerToolbar
+import com.sameerasw.balance.ui.components.PagerToolbarBottomInset
 import com.sameerasw.balance.ui.components.UndoChip
 import com.sameerasw.balance.ui.features.HomeScreen
+import com.sameerasw.balance.ui.features.SettingsTab
 import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
 import com.sameerasw.balance.ui.sheets.LocalSheetSharedTransitionScope
 import com.sameerasw.balance.ui.sheets.MenuSheetTarget
@@ -416,16 +417,19 @@ class MainActivity : AppCompatActivity() {
                             }
 
                             if (isGumroadConnected && isGumroadToolbarShown) {
-                                GumroadToolbar(
+                                PagerToolbar(
+                                    tabs = GumroadTab.entries.map { it.toolbarTab },
                                     // Stays on the first tab while swiping in from Balance
                                     position = { (pagerState.currentPage + pagerState.currentPageOffsetFraction - 1f).coerceAtLeast(0f) },
-                                    onSelect = { tab -> scope.launch { pagerState.animateScrollToPage(1 + tab.ordinal) } },
-                                    onOpenSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
+                                    onSelect = { tab -> scope.launch { pagerState.animateScrollToPage(PAYOUTS_PAGE + tab) } },
+                                    buttonIconRes = R.drawable.rounded_settings_24,
+                                    buttonLabelRes = R.string.settings_title,
+                                    onButtonClick = { context.startActivity(SettingsActivity.intent(context, SettingsTab.GUMROAD)) },
                                     modifier =
                                         Modifier
                                             .align(Alignment.BottomCenter)
                                             .windowInsetsPadding(WindowInsets.navigationBars)
-                                            .padding(bottom = NewTransactionButtonsBottomMargin - GumroadToolbarBottomInset)
+                                            .padding(bottom = NewTransactionButtonsBottomMargin - PagerToolbarBottomInset)
                                             .graphicsLayer {
                                                 alpha = gumroadFraction
                                                 translationY = (1f - gumroadFraction) * size.height
@@ -498,7 +502,7 @@ class MainActivity : AppCompatActivity() {
                             },
                             isSubscriptionsView = viewModel.isSubscriptionsView,
                             onSubscriptionsViewChange = { viewModel.isSubscriptionsView = it },
-                            onOpenSettings = { context.startActivity(Intent(context, SettingsActivity::class.java)) },
+                            onOpenSettings = { context.startActivity(SettingsActivity.intent(context, SettingsTab.BALANCE)) },
                             onOpenSearch = { viewModel.searchQuery = "" },
                             onDraftChange = viewModel::updateDraft,
                             onSave = { original, type, amountCents, note, categoryId, timestamp, repeat ->

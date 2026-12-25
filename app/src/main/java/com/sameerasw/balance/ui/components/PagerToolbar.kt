@@ -1,4 +1,4 @@
-package com.sameerasw.balance.gumroad.ui
+package com.sameerasw.balance.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -24,28 +24,27 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import com.sameerasw.balance.R
 import com.sameerasw.balance.utils.HapticUtil
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-enum class GumroadTab(
+data class ToolbarTab(
     @param:StringRes val titleRes: Int,
     @param:DrawableRes val iconRes: Int,
-) {
-    PAYOUTS(R.string.gumroad_tab_payouts, R.drawable.rounded_payments_24),
-    SALES(R.string.gumroad_tab_sales, R.drawable.rounded_shopping_cart_24),
-}
+)
 
-// Material lays the 64dp toolbar out centered in 80dp, the settings button's collapsed size
-val GumroadToolbarBottomInset = 8.dp
+// Material lays the 64dp toolbar out centered in 80dp, the button's collapsed size
+val PagerToolbarBottomInset = 8.dp
 
 @Composable
-fun GumroadToolbar(
+fun PagerToolbar(
+    tabs: List<ToolbarTab>,
     // In tabs, fractional while swiping between them
     position: () -> Float,
-    onSelect: (GumroadTab) -> Unit,
-    onOpenSettings: () -> Unit,
+    onSelect: (Int) -> Unit,
+    @DrawableRes buttonIconRes: Int,
+    @StringRes buttonLabelRes: Int,
+    onButtonClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -56,24 +55,24 @@ fun GumroadToolbar(
             FloatingToolbarDefaults.VibrantFloatingActionButton(
                 onClick = {
                     HapticUtil.performUIHaptic(view)
-                    onOpenSettings()
+                    onButtonClick()
                 },
             ) {
                 Icon(
-                    painter = painterResource(id = R.drawable.rounded_settings_24),
-                    contentDescription = stringResource(R.string.settings_title),
+                    painter = painterResource(id = buttonIconRes),
+                    contentDescription = stringResource(buttonLabelRes),
                 )
             }
         },
         modifier = modifier,
     ) {
-        GumroadTab.entries.forEach { tab ->
-            ToolbarTab(
+        tabs.forEachIndexed { index, tab ->
+            TabButton(
                 tab = tab,
-                selection = { (1f - abs(position() - tab.ordinal)).coerceIn(0f, 1f) },
+                selection = { (1f - abs(position() - index)).coerceIn(0f, 1f) },
                 onClick = {
                     HapticUtil.performUIHaptic(view)
-                    onSelect(tab)
+                    onSelect(index)
                 },
             )
         }
@@ -81,8 +80,8 @@ fun GumroadToolbar(
 }
 
 @Composable
-private fun ToolbarTab(
-    tab: GumroadTab,
+private fun TabButton(
+    tab: ToolbarTab,
     selection: () -> Float,
     onClick: () -> Unit,
 ) {

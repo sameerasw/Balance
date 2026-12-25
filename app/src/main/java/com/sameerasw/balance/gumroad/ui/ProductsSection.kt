@@ -38,6 +38,7 @@ import com.sameerasw.balance.gumroad.data.api.ProductDto
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.core.sheets.BalanceBottomSheet
+import com.sameerasw.balance.ui.features.SectionLabel
 import com.sameerasw.balance.utils.HapticUtil
 
 @Composable
@@ -50,6 +51,8 @@ fun ProductsSection(viewModel: GumroadViewModel) {
 
     LaunchedEffect(Unit) { viewModel.loadProducts() }
 
+    if (products.items?.isEmpty() == true) return
+    SectionLabel(stringResource(R.string.gumroad_products))
     RoundedCardContainer(modifier = Modifier.animateContentSize()) {
         items.forEachIndexed { index, product ->
             key(product.id) {

@@ -1,5 +1,7 @@
 package com.sameerasw.balance.ui.activities
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
@@ -12,6 +14,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sameerasw.balance.ui.components.BlurredScreen
 import com.sameerasw.balance.ui.features.SettingsScreen
+import com.sameerasw.balance.ui.features.SettingsTab
 import com.sameerasw.balance.ui.theme.BalanceTheme
 import com.sameerasw.balance.utils.setupEdgeToEdge
 import com.sameerasw.balance.viewmodels.MainViewModel
@@ -20,6 +23,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setupEdgeToEdge()
+        val initialTab = SettingsTab.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_TAB) } ?: SettingsTab.BALANCE
 
         setContent {
             val context = LocalContext.current
@@ -40,9 +44,18 @@ class SettingsActivity : AppCompatActivity() {
 
             BalanceTheme(pitchBlackTheme = isPitchBlackThemeEnabled) {
                 BlurredScreen(isBlurEnabled = isBlurEnabled) { scrollContentModifier ->
-                    SettingsScreen(viewModel = viewModel, modifier = scrollContentModifier)
+                    SettingsScreen(viewModel = viewModel, initialTab = initialTab, modifier = scrollContentModifier)
                 }
             }
         }
+    }
+
+    companion object {
+        private const val EXTRA_TAB = "tab"
+
+        fun intent(
+            context: Context,
+            tab: SettingsTab,
+        ): Intent = Intent(context, SettingsActivity::class.java).putExtra(EXTRA_TAB, tab.name)
     }
 }

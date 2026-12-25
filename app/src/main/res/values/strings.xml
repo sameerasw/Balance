@@ -101,11 +101,8 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_reset_default">Reset to default</string>
     <string name="help_guides_title">Help &amp; Guides</string>
-    <string name="need_more_support_reach_out">Need more support? Reach out,</string>
     <string name="action_collapse">Collapse</string>
     <string name="action_expand">Expand</string>
-    <string name="support_group_label">Support Group</string>
-    <string name="email_label">Email</string>
 
     <string name="help_section_getting_started_title">Getting Started</string>
     <string name="help_section_getting_started_desc">Tap + to log money coming in or − for money going out. Your balance updates as you type. The logo between them opens Settings.</string>
@@ -113,7 +110,6 @@
     <string name="settings_title">Settings</string>
     <string name="settings_section_general">General</string>
     <string name="settings_section_appearance">Appearance</string>
-    <string name="settings_section_support">Support</string>
     <string name="setting_haptics_title">Haptic feedback</string>
     <string name="setting_haptics_desc">Vibrate on taps and interactions</string>
     <string name="setting_pitch_black_theme_title">Pitch black theme</string>
@@ -283,4 +279,9 @@
     <string name="gumroad_setting_instant_waiting">Waiting for the first ping</string>
     <string name="gumroad_ping_test_title">Instant sale alerts are working</string>
     <string name="gumroad_ping_test_text">Test ping received from Gumroad</string>
+    <string name="settings_tab_app">App</string>
+    <string name="settings_info">About Balance</string>
+    <string name="gumroad_setting_notifications">Notifications</string>
+    <string name="gumroad_setting_account">Account</string>
+    <string name="gumroad_products">Products</string>
 </resources>
