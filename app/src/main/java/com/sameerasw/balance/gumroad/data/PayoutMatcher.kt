@@ -14,7 +14,6 @@ object PayoutMatcher {
     // Banks can take a fee out of an incoming payout.
     private const val CLOSE_AMOUNT_FRACTION = 0.1
     private const val MAX_CANDIDATES = 5
-    private const val CATEGORY_NAME = "gumroad"
 
     fun autoLinks(
         payouts: List<GumroadPayout>,
@@ -37,16 +36,17 @@ object PayoutMatcher {
             }.toMap()
     }
 
-    // The user's own Gumroad type, or else whichever one the newest linked deposit has.
+    // The user's own type for that source, or else whichever one its newest linked deposit has.
     fun categoryFor(
         categories: List<Category>,
         transactions: List<Transaction>,
+        source: PayoutSource = PayoutSource.GUMROAD,
     ): Category? {
         val depositTypes = categories.filter { it.type == TransactionType.DEPOSIT }
-        return depositTypes.firstOrNull { it.name.trim().equals(CATEGORY_NAME, ignoreCase = true) }
-            ?: depositTypes.firstOrNull { it.name.contains(CATEGORY_NAME, ignoreCase = true) }
+        return depositTypes.firstOrNull { type -> source.categoryNames.any { type.name.trim().equals(it, ignoreCase = true) } }
+            ?: depositTypes.firstOrNull { type -> source.categoryNames.any { type.name.contains(it, ignoreCase = true) } }
             ?: transactions
-                .filter { it.payoutKey != null && it.categoryId != null }
+                .filter { it.payoutKey != null && PayoutSource.of(it.payoutKey) == source && it.categoryId != null }
                 .maxByOrNull { it.timestamp }
                 ?.let { linked -> depositTypes.firstOrNull { it.id == linked.categoryId } }
     }
@@ -77,10 +77,18 @@ object PayoutMatcher {
         return payouts.filter { payout ->
             payout.key !in linked &&
                 payout.key !in dismissed &&
-                // Older unlinked payouts may predate the log
-                (payout.isUpcoming || payout.isInFlight || (payout.isCompleted && now - payout.createdAt <= ARRIVAL_WINDOW_MS))
+                (payout.isUpcoming || payout.isAwaitingArrival(now))
         }
     }
+
+    private fun GumroadPayout.isAwaitingArrival(now: Long): Boolean =
+        when {
+            // Gumroad reports when these complete; GitHub never does
+            isInFlight && source == PayoutSource.GUMROAD -> true
+            // Older unlinked payouts may predate the log
+            isInFlight || isCompleted -> now - createdAt <= ARRIVAL_WINDOW_MS
+            else -> false
+        }
 
     fun depositForSms(
         amountCents: Long,

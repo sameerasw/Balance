@@ -58,10 +58,10 @@ fun PayoutDetailsContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            GumroadIcon(category = category, size = 56.dp)
+            GumroadIcon(category = category, size = 56.dp, source = payout.source)
             Column {
                 Text(
-                    text = stringResource(R.string.gumroad_payout),
+                    text = stringResource(payout.source.titleRes),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

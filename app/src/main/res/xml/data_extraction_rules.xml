@@ -2,5 +2,6 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="gumroad_account.xml" />
+        <exclude domain="sharedpref" path="github_account.xml" />
     </cloud-backup>
 </data-extraction-rules>

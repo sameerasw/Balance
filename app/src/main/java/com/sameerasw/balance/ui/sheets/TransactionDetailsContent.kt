@@ -39,9 +39,11 @@ import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.Transaction
+import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.data.GumroadPayout
 import com.sameerasw.balance.gumroad.ui.GumroadFormat
-import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.gumroad.ui.glyphRes
+import com.sameerasw.balance.gumroad.ui.titleRes
 import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.DatePickerCard
 import com.sameerasw.balance.ui.components.MorphOverlay
@@ -176,8 +178,8 @@ fun TransactionDetailsContent(
             }
             if (payout != null) {
                 DetailRow(
-                    iconRes = R.drawable.ic_gumroad_glyph,
-                    label = stringResource(R.string.gumroad_payout),
+                    iconRes = payout.source.glyphRes,
+                    label = stringResource(payout.source.titleRes),
                     modifier =
                         Modifier.clickable {
                             HapticUtil.performUIHaptic(view)

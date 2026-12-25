@@ -29,6 +29,9 @@ data class GumroadPayout(
     val isPaused: Boolean
         get() = status == "paused"
 
+    val source: PayoutSource
+        get() = PayoutSource.of(key)
+
     val isInHomeCurrency: Boolean
         get() = currency == HOME_CURRENCY
 
@@ -37,6 +40,21 @@ data class GumroadPayout(
         const val HOME_CURRENCY = "LKR"
 
         private val IN_FLIGHT_STATUSES = setOf("creating", "processing", "unclaimed")
+    }
+}
+
+enum class PayoutSource(
+    // Words that identify the user's own type for these deposits
+    val categoryNames: List<String>,
+) {
+    GUMROAD(listOf("gumroad")),
+    GITHUB(listOf("github", "sponsor")),
+    ;
+
+    companion object {
+        const val GITHUB_KEY_PREFIX = "github_"
+
+        fun of(payoutKey: String): PayoutSource = if (payoutKey.startsWith(GITHUB_KEY_PREFIX)) GITHUB else GUMROAD
     }
 }
 

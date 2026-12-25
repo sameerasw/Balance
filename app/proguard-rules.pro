@@ -18,8 +18,9 @@
     public <init>(...);
 }
 
-# Gumroad responses are filled in by Gson from their field names
+# Gumroad and GitHub responses are filled in by Gson from their field names
 -keep class com.sameerasw.balance.gumroad.data.api.** { *; }
+-keep class com.sameerasw.balance.sponsors.data.api.** { *; }
 
 # Retrofit 2.9 doesn't ship these for R8 full mode
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations

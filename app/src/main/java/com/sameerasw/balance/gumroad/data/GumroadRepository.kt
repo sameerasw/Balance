@@ -336,7 +336,7 @@ class GumroadRepository private constructor(private val context: Context) {
         transactionId: Long,
     ) = database.withTransaction {
         transactionDao.clearPayout(payoutKey)
-        setPayout(transactionId, payoutKey, payoutCategoryId())
+        setPayout(transactionId, payoutKey, payoutCategoryId(PayoutSource.of(payoutKey)))
         dao.undismiss(payoutKey)
     }
 
@@ -349,11 +349,12 @@ class GumroadRepository private constructor(private val context: Context) {
         if (categoryId != null) transactionDao.setCategoryIfMissing(transactionId, categoryId)
     }
 
-    private suspend fun payoutCategoryId(): Long? =
+    private suspend fun payoutCategoryId(source: PayoutSource = PayoutSource.GUMROAD): Long? =
         PayoutMatcher
             .categoryFor(
                 categories = database.categoryDao().getAll().map { it.toDomain() },
                 transactions = transactionDao.getAll().map { it.toDomain() },
+                source = source,
             )?.id
 
     // Dismissed too, or linkMatches() would link it straight back

@@ -14,6 +14,9 @@ import com.sameerasw.balance.gumroad.data.GumroadRepository
 import com.sameerasw.balance.gumroad.data.PayoutMatcher
 import com.sameerasw.balance.gumroad.data.api.ProductDto
 import com.sameerasw.balance.gumroad.data.api.SaleDto
+import com.sameerasw.balance.sponsors.data.SponsorsException
+import com.sameerasw.balance.sponsors.data.SponsorsRepository
+import com.sameerasw.balance.sponsors.notifications.SponsorChecks
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -27,9 +30,17 @@ data class RemoteList<T>(
     val moreError: String? = null,
 )
 
+private data class PayoutInputs(
+    val payouts: List<GumroadPayout>,
+    val sponsorPayouts: List<GumroadPayout>,
+    val transactions: List<Transaction>,
+    val dismissed: Set<String>,
+)
+
 class GumroadViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = GumroadRepository.getInstance(application)
     private val transactionRepository = TransactionRepository(application)
+    private val sponsorsRepository = SponsorsRepository.getInstance(application)
 
     var isConnected by mutableStateOf(repository.isConnected)
         private set
@@ -40,6 +51,10 @@ class GumroadViewModel(application: Application) : AndroidViewModel(application)
 
     var payouts by mutableStateOf<List<GumroadPayout>>(emptyList())
         private set
+    var sponsorPayouts by mutableStateOf<List<GumroadPayout>>(emptyList())
+        private set
+
+    // Gumroad's and GitHub's together
     var timelinePayouts by mutableStateOf<List<GumroadPayout>>(emptyList())
         private set
 
@@ -84,10 +99,13 @@ class GumroadViewModel(application: Application) : AndroidViewModel(application)
                 repository.observePayouts(),
                 transactionRepository.observeTransactions(),
                 repository.observeDismissed(),
-            ) { payouts, transactions, dismissed -> Triple(payouts, transactions, dismissed) }
-                .collect { (latest, transactions, dismissed) ->
+                sponsorsRepository.payouts,
+            ) { payouts, transactions, dismissed, sponsorPayouts -> PayoutInputs(payouts, sponsorPayouts, transactions, dismissed) }
+                .collect { (latest, latestSponsors, transactions, dismissed) ->
                     payouts = latest
-                    timelinePayouts = PayoutMatcher.forTimeline(latest, transactions, dismissed, System.currentTimeMillis())
+                    sponsorPayouts = latestSponsors
+                    timelinePayouts =
+                        PayoutMatcher.forTimeline(latest + latestSponsors, transactions, dismissed, System.currentTimeMillis())
                     linkedDeposits = transactions.filter { it.payoutKey != null }.associateBy { it.payoutKey.orEmpty() }
                 }
         }
@@ -121,6 +139,17 @@ class GumroadViewModel(application: Application) : AndroidViewModel(application)
                 syncError = e.message
             } finally {
                 isSyncing = false
+            }
+        }
+    }
+
+    fun syncSponsors() {
+        if (!sponsorsRepository.isConnected || !sponsorsRepository.isRefreshDue) return
+        viewModelScope.launch {
+            try {
+                SponsorChecks.refresh(getApplication())
+            } catch (_: SponsorsException) {
+                // Shown in its settings, where a refresh can be retried
             }
         }
     }

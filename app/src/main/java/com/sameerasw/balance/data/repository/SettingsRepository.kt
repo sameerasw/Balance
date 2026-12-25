@@ -121,6 +121,12 @@ class SettingsRepository(context: Context) {
         prefs.edit { putLong(KEY_LAST_SALE_PING, timestamp) }
     }
 
+    fun isSponsorNotificationsEnabled(): Boolean = prefs.getBoolean(KEY_SPONSOR_NOTIFICATIONS, false)
+
+    fun setSponsorNotificationsEnabled(enabled: Boolean) {
+        prefs.edit { putBoolean(KEY_SPONSOR_NOTIFICATIONS, enabled) }
+    }
+
     // USD cents; 0 notifies for every sale.
     fun saleMinimumCents(): Long = prefs.getLong(KEY_SALE_MINIMUM, 0L)
 
@@ -149,6 +155,7 @@ class SettingsRepository(context: Context) {
         const val KEY_SALE_CHECK_MINUTES = "gumroad_sale_check_minutes"
         const val KEY_SALE_PUSH_SUBSCRIBED = "gumroad_sale_push_subscribed"
         const val KEY_LAST_SALE_PING = "gumroad_last_sale_ping"
+        const val KEY_SPONSOR_NOTIFICATIONS = "github_sponsor_notifications"
         const val KEY_SALE_MINIMUM = "gumroad_sale_minimum_cents"
     }
 }

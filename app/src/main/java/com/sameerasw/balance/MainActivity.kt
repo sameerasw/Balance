@@ -62,6 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.GumroadViewModel
+import com.sameerasw.balance.gumroad.data.PayoutSource
 import com.sameerasw.balance.gumroad.notifications.SaleNotifications
 import com.sameerasw.balance.gumroad.ui.ConnectPage
 import com.sameerasw.balance.gumroad.ui.GumroadTab
@@ -165,6 +166,7 @@ class MainActivity : AppCompatActivity() {
                         if (event == Lifecycle.Event.ON_RESUME) {
                             viewModel.check(context)
                             gumroadViewModel.sync()
+                            gumroadViewModel.syncSponsors()
                         }
                     }
                 lifecycleOwner.lifecycle.addObserver(observer)
@@ -484,7 +486,7 @@ class MainActivity : AppCompatActivity() {
                             categories = categories,
                             payoutState =
                                 PayoutSheetState(
-                                    payouts = gumroadViewModel.payouts,
+                                    payouts = gumroadViewModel.payouts + gumroadViewModel.sponsorPayouts,
                                     linkedDeposits = gumroadViewModel.linkedDeposits,
                                     onLink = gumroadViewModel::link,
                                     onUnlink = gumroadViewModel::unlink,
@@ -492,7 +494,10 @@ class MainActivity : AppCompatActivity() {
                                         gumroadViewModel.addDeposit(payout)
                                         HapticUtil.performCreatedHaptic(rootView)
                                     },
-                                    onShowPayout = { jumpTo(PAYOUTS_PAGE, payoutTarget(it.key, fromPayoutsPage = true)) },
+                                    onShowPayout = {
+                                        val isGumroad = it.source == PayoutSource.GUMROAD
+                                        jumpTo(if (isGumroad) PAYOUTS_PAGE else HOME_PAGE, payoutTarget(it.key, fromPayoutsPage = isGumroad))
+                                    },
                                     onShowDeposit = { jumpTo(HOME_PAGE, TransactionSheetTarget(it.id, TransactionSheetMode.DETAILS)) },
                                 ),
                             balanceCents = balanceCents,

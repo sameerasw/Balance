@@ -134,9 +134,12 @@ import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.data.GumroadPayout
 import com.sameerasw.balance.gumroad.data.PayoutMatcher
+import com.sameerasw.balance.gumroad.data.PayoutSource
 import com.sameerasw.balance.gumroad.ui.GumroadFormat
 import com.sameerasw.balance.gumroad.ui.GumroadIcon
+import com.sameerasw.balance.gumroad.ui.glyphRes
 import com.sameerasw.balance.gumroad.ui.statusRes
+import com.sameerasw.balance.gumroad.ui.titleRes
 import com.sameerasw.balance.ui.components.ActivityCalendarCard
 import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.DayFlow
@@ -257,7 +260,10 @@ fun HomeScreen(
     val view = LocalView.current
     val headerState = rememberPullTitleHeaderState(fromBottom = true)
     val categoriesById = categories.associateBy { it.id }
-    val payoutCategory = remember(categories, transactions) { PayoutMatcher.categoryFor(categories, transactions) }
+    val payoutCategories =
+        remember(categories, transactions) {
+            PayoutSource.entries.associateWith { PayoutMatcher.categoryFor(categories, transactions, it) }
+        }
     val scheduledOccurrences = remember(recurringRules) { scheduledOccurrenceKeys(recurringRules) }
     // Picked suggestions become chips at the start of the search box; stacked chips add their results
     // together. Each remembers the text typed before it was picked, so erasing it brings that back.
@@ -510,7 +516,7 @@ fun HomeScreen(
                             is ChatEntry.Payout ->
                                 PayoutBubble(
                                     payout = entry.payout,
-                                    category = payoutCategory,
+                                    category = payoutCategories[entry.payout.source],
                                     sheetTransition = sheetTransition,
                                     onClick = { onPayoutClick(entry.payout) },
                                 )
@@ -1586,8 +1592,8 @@ fun TransactionBubble(
                     val title = if (usesNoteAsTitle) transaction.note else category?.name
                     val hasTitle = category != null && !title.isNullOrBlank()
                     val isSms = transaction.isFromSms
-                    val isPayout = transaction.payoutKey != null
-                    if (hasTitle || isScheduled || isSms || isPayout) {
+                    val payoutSource = transaction.payoutKey?.let { PayoutSource.of(it) }
+                    if (hasTitle || isScheduled || isSms || payoutSource != null) {
                         // The repeat icon sits on the title's free side, away from the aligned edge.
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1603,7 +1609,7 @@ fun TransactionBubble(
                                     maxLines = 1,
                                 )
                             }
-                            if (isPayout) PayoutIcon()
+                            if (payoutSource != null) PayoutIcon(payoutSource)
                             if (isSms && isDeposit) SmsIcon()
                             if (isScheduled && isDeposit) ScheduledIcon()
                         }
@@ -1697,14 +1703,14 @@ private fun PayoutBubble(
 ) {
     DashedBubble(
         isDeposit = true,
-        title = category?.takeUnless { it.isCustom }?.name ?: stringResource(R.string.gumroad_payout),
+        title = category?.takeUnless { it.isCustom }?.name ?: stringResource(payout.source.titleRes),
         digits = GumroadFormat.timelineAmount(payout),
         caption = stringResource(if (payout.isCompleted) R.string.gumroad_not_linked else payout.statusRes()),
         keyPrefix = payoutKeyPrefix(payout.key),
         surfaceKey = payoutSurfaceKey(payout.key, fromPayoutsPage = false),
         isShownIn = { it?.payoutKey == payout.key && !it.fromPayoutsPage },
         time = null,
-        avatar = { if (category?.imageUri != null) TransactionAvatar(category) else GumroadIcon(category = null, size = AVATAR_SIZE) },
+        avatar = { if (category?.imageUri != null) TransactionAvatar(category) else GumroadIcon(category = null, size = AVATAR_SIZE, source = payout.source) },
         onClick = onClick,
         sheetTransition = sheetTransition,
     )
@@ -1910,10 +1916,10 @@ private fun SmsIcon() {
 }
 
 @Composable
-private fun PayoutIcon() {
+private fun PayoutIcon(source: PayoutSource) {
     Icon(
-        painter = painterResource(id = R.drawable.ic_gumroad_glyph),
-        contentDescription = stringResource(R.string.gumroad_payout),
+        painter = painterResource(id = source.glyphRes),
+        contentDescription = stringResource(source.titleRes),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.size(16.dp),
     )
