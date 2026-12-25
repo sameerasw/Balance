@@ -150,7 +150,7 @@ class GumroadViewModel(application: Application) : AndroidViewModel(application)
             try {
                 SponsorChecks.refresh(getApplication())
             } catch (_: SponsorsException) {
-                // Shown in its settings, where a refresh can be retried
+                // The Sponsors page tries again when opened, and shows the error
             }
         }
     }

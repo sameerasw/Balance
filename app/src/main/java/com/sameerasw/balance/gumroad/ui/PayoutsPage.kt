@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,9 +33,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -43,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import coil.compose.AsyncImage
 import com.sameerasw.balance.R
 import com.sameerasw.balance.gumroad.GumroadViewModel
 import com.sameerasw.balance.gumroad.data.GumroadPayout
@@ -288,6 +292,8 @@ data class SummaryCard(
     val containerColor: Color,
     val contentColor: Color,
     val onClick: (() -> Unit)? = null,
+    // Shown in the top right corner
+    val pictureUrl: String? = null,
 )
 
 @Composable
@@ -384,11 +390,24 @@ private fun SummaryCardView(card: SummaryCard) {
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Icon(
-                painter = painterResource(id = card.iconRes),
-                contentDescription = null,
-                modifier = Modifier.size(32.dp),
-            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Icon(
+                    painter = painterResource(id = card.iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(32.dp),
+                )
+                card.pictureUrl?.let {
+                    AsyncImage(
+                        model = it,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier =
+                            Modifier
+                                .size(56.dp)
+                                .clip(CircleShape),
+                    )
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 card.label?.let { Text(text = it, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                 Text(

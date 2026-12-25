@@ -46,7 +46,10 @@ class SponsorsRepository private constructor(private val context: Context) {
     val payouts: Flow<List<GumroadPayout>> = _saved.map { SponsorPayouts.toPayouts(it?.payouts.orEmpty(), LocalDate.now()) }
 
     val isRefreshDue: Boolean
-        get() = System.currentTimeMillis() - account.getLong(KEY_LAST_REFRESH, 0L) !in 0 until REFRESH_INTERVAL_MS
+        get() =
+            // Saved by a version that didn't load the picture yet
+            _saved.value?.avatarUrl == null ||
+                System.currentTimeMillis() - account.getLong(KEY_LAST_REFRESH, 0L) !in 0 until REFRESH_INTERVAL_MS
 
     suspend fun connect(newToken: String) {
         val viewer = fetch(newToken)
@@ -88,6 +91,7 @@ class SponsorsRepository private constructor(private val context: Context) {
         val updated =
             SavedSponsors(
                 login = viewer.login,
+                avatarUrl = viewer.avatarUrl,
                 monthlyIncomeCents = viewer.monthlyEstimatedSponsorsIncomeInCents ?: 0L,
                 sponsorCount = viewer.sponsorshipsAsMaintainer?.totalCount ?: 0,
                 payouts =

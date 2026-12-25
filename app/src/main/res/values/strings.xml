@@ -297,7 +297,6 @@
     <string name="sponsors_error_offline">Couldn\'t reach GitHub</string>
     <string name="sponsors_error_generic">Something went wrong with GitHub</string>
     <string name="sponsors_error_no_profile">This GitHub account has no Sponsors profile</string>
-    <string name="sponsors_next_payout">Next payout</string>
     <string name="sponsors_monthly_income">Monthly income</string>
     <string name="sponsors_active">Active sponsors</string>
     <string name="sponsors_recent">Recent sponsors</string>

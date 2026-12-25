@@ -19,6 +19,7 @@ data class SponsorsData(
 
 data class ViewerDto(
     val login: String?,
+    val avatarUrl: String?,
     // USD cents, and only an estimate until it's paid
     val estimatedNextSponsorsPayoutInCents: Long?,
     val monthlyEstimatedSponsorsIncomeInCents: Long?,
@@ -61,6 +62,7 @@ data class SponsorTierDto(
 // What's kept on the device between refreshes
 data class SavedSponsors(
     val login: String?,
+    val avatarUrl: String?,
     val monthlyIncomeCents: Long,
     val sponsorCount: Int,
     val payouts: List<SavedSponsorPayout>,

@@ -17,7 +17,7 @@ interface GitHubApi {
         private const val BASE_URL = "https://api.github.com/"
 
         const val SPONSORS_QUERY =
-            "query { viewer { login estimatedNextSponsorsPayoutInCents monthlyEstimatedSponsorsIncomeInCents " +
+            "query { viewer { login avatarUrl(size: 192) estimatedNextSponsorsPayoutInCents monthlyEstimatedSponsorsIncomeInCents " +
                 "sponsorsListing { nextPayoutDate } " +
                 "sponsorshipsAsMaintainer(activeOnly: true, includePrivate: true) { totalCount } " +
                 "sponsorsActivities(first: 20, period: ALL, actions: [NEW_SPONSORSHIP], orderBy: {field: TIMESTAMP, direction: DESC}) { " +
