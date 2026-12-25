@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
@@ -25,12 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,84 +56,56 @@ import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 
-@Composable
-fun PayoutsPage(
+fun LazyListScope.payoutHistory(
     viewModel: GumroadViewModel,
+    history: List<GumroadPayout>,
+    isGroupedByMonth: Boolean,
+    expandedMonth: YearMonth?,
+    onExpandedMonthChange: (YearMonth?) -> Unit,
     sheetTransition: Transition<TransactionSheetTarget?>,
     onPayoutClick: (GumroadPayout) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val view = LocalView.current
-    val payouts = viewModel.payouts
-    val user by viewModel.user.collectAsState()
-    val isGroupedByMonth by viewModel.isGroupedByMonth.collectAsState()
-    val linkedKeys = viewModel.linkedDeposits.keys
-    val upcoming = remember(payouts) { payouts.filter { it.isUpcoming }.sortedBy { it.createdAt } }
-    val history = remember(payouts) { payouts.filterNot { it.isUpcoming } }
-    val byMonth =
-        remember(history) {
-            val zone = ZoneId.systemDefault()
-            history.groupBy { YearMonth.from(Instant.ofEpochMilli(it.createdAt).atZone(zone)) }
-        }
-    var expandedMonth by rememberSaveable { mutableStateOf<YearMonth?>(null) }
-
-    GumroadRefreshBox(isRefreshing = viewModel.isSyncing, onRefresh = { viewModel.sync(full = true) }) {
-        if (payouts.isEmpty()) {
+    if (viewModel.payouts.isEmpty()) {
+        item(key = "placeholder") {
             GumroadPlaceholder(
                 isLoading = viewModel.isSyncing,
                 error = viewModel.syncError,
                 emptyText = stringResource(R.string.gumroad_no_payouts),
                 onRetry = { viewModel.sync(full = true) },
             )
-            return@GumroadRefreshBox
         }
-        LazyColumn(
-            modifier = modifier.fillMaxSize(),
-            contentPadding = gumroadContentPadding(),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            item(key = "cards") {
-                SummaryCards(upcoming = upcoming, history = history, user = user, onPayoutClick = onPayoutClick)
-            }
-            viewModel.syncError?.let { error ->
-                item(key = "error") {
-                    Text(
-                        text = error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                    )
-                }
-            }
-            if (isGroupedByMonth) {
-                val months = byMonth.keys.toList()
-                val rowCount = months.size + byMonth[expandedMonth].orEmpty().size
-                var row = 0
-                months.forEach { month ->
-                    val monthPayouts = byMonth.getValue(month)
-                    val isExpanded = month == expandedMonth
-                    val headerShape = segmentShape(row++, rowCount)
-                    item(key = "month_$month", contentType = "month") {
-                        MonthRow(
-                            month = month,
-                            payouts = monthPayouts,
-                            isExpanded = isExpanded,
-                            shape = headerShape,
-                            onClick = { expandedMonth = if (isExpanded) null else month },
-                            modifier =
-                                Modifier
-                                    .padding(horizontal = 16.dp)
-                                    .animateItem(),
-                        )
-                    }
-                    if (isExpanded) {
-                        payoutRows(monthPayouts, row, rowCount, linkedKeys, sheetTransition, onPayoutClick)
-                        row += monthPayouts.size
-                    }
-                }
-            } else {
-                payoutRows(history, 0, history.size, linkedKeys, sheetTransition, onPayoutClick)
-            }
+        return
+    }
+    viewModel.syncError?.let { refreshError(it) }
+
+    val linkedKeys = viewModel.linkedDeposits.keys
+    if (!isGroupedByMonth) {
+        payoutRows(history, 0, history.size, linkedKeys, sheetTransition, onPayoutClick)
+        return
+    }
+    val zone = ZoneId.systemDefault()
+    val byMonth = history.groupBy { YearMonth.from(Instant.ofEpochMilli(it.createdAt).atZone(zone)) }
+    val rowCount = byMonth.size + byMonth[expandedMonth].orEmpty().size
+    var row = 0
+    byMonth.forEach { (month, monthPayouts) ->
+        val isExpanded = month == expandedMonth
+        val headerShape = segmentShape(row++, rowCount)
+        item(key = "month_$month", contentType = "month") {
+            MonthRow(
+                month = month,
+                payouts = monthPayouts,
+                isExpanded = isExpanded,
+                shape = headerShape,
+                onClick = { onExpandedMonthChange(if (isExpanded) null else month) },
+                modifier =
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .animateItem(),
+            )
+        }
+        if (isExpanded) {
+            payoutRows(monthPayouts, row, rowCount, linkedKeys, sheetTransition, onPayoutClick)
+            row += monthPayouts.size
         }
     }
 }
@@ -296,7 +262,7 @@ data class SummaryCard(
 )
 
 @Composable
-private fun SummaryCards(
+fun SummaryCards(
     upcoming: List<GumroadPayout>,
     history: List<GumroadPayout>,
     user: UserDto?,

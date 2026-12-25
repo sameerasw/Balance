@@ -285,7 +285,7 @@
     <string name="gumroad_products">Products</string>
     <string name="settings_repeating_empty">Nothing is repeating</string>
     <string name="sponsors_title">GitHub Sponsors</string>
-    <string name="sponsors_tab">Sponsors</string>
+    <string name="sponsors_tab">GitHub</string>
     <string name="sponsors_payout">GitHub Sponsors payout</string>
     <string name="sponsors_sign_in">Sign in with GitHub</string>
     <string name="sponsors_sign_in_code">Enter this code on GitHub</string>

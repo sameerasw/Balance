@@ -66,9 +66,8 @@ import com.sameerasw.balance.gumroad.GumroadViewModel
 import com.sameerasw.balance.gumroad.data.PayoutSource
 import com.sameerasw.balance.gumroad.notifications.SaleNotifications
 import com.sameerasw.balance.gumroad.ui.ConnectPage
-import com.sameerasw.balance.gumroad.ui.GumroadTab
-import com.sameerasw.balance.gumroad.ui.PayoutsPage
-import com.sameerasw.balance.gumroad.ui.SalesPage
+import com.sameerasw.balance.gumroad.ui.GumroadPage
+import com.sameerasw.balance.gumroad.ui.GumroadSection
 import com.sameerasw.balance.gumroad.widget.GumroadWidget
 import com.sameerasw.balance.island.BalanceIslandService
 import com.sameerasw.balance.reminders.DailyReminder
@@ -221,13 +220,15 @@ class MainActivity : AppCompatActivity() {
 
             val isGumroadConnected = gumroadViewModel.isConnected
             val savedSponsors by sponsorsViewModel.saved.collectAsState()
-            val gumroadTabs =
-                if (isGumroadConnected) GumroadTab.entries.map { it.toolbarTab } else listOf(SettingsTab.GUMROAD.toolbarTab)
             // Null until GitHub is connected
-            val sponsorsPage = if (savedSponsors != null) PAYOUTS_PAGE + gumroadTabs.size else null
-            val tabs = listOf(SettingsTab.BALANCE.toolbarTab) + gumroadTabs + listOfNotNull(SettingsTab.SPONSORS.toolbarTab.takeIf { sponsorsPage != null })
+            val sponsorsPage = if (savedSponsors != null) SPONSORS_PAGE else null
+            val tabs = listOfNotNull(SettingsTab.BALANCE, SettingsTab.GUMROAD, SettingsTab.SPONSORS.takeIf { sponsorsPage != null }).map { it.toolbarTab }
             val pagerState = rememberPagerState { tabs.size }
             val scope = rememberCoroutineScope()
+            var gumroadSection by remember { mutableStateOf(GumroadSection.PAYOUTS) }
+            LaunchedEffect(pagerState.settledPage) {
+                if (pagerState.settledPage != GUMROAD_PAGE) gumroadSection = GumroadSection.PAYOUTS
+            }
             var isDatePickerOpen by remember { mutableStateOf(false) }
             var isFabMenuOpen by remember { mutableStateOf(false) }
             val jumpTo: (Int, TransactionSheetTarget) -> Unit = { page, target ->
@@ -257,7 +258,8 @@ class MainActivity : AppCompatActivity() {
             val isPayoutsPending = widgetOpenPayouts.value || BalanceIslandService.pendingOpenPayouts.value
             LaunchedEffect(isPayoutsPending) {
                 if (isPayoutsPending) {
-                    pagerState.scrollToPage(PAYOUTS_PAGE)
+                    pagerState.scrollToPage(GUMROAD_PAGE)
+                    gumroadSection = GumroadSection.PAYOUTS
                     widgetOpenPayouts.value = false
                     BalanceIslandService.pendingOpenPayouts.value = false
                     sheetTarget = null
@@ -266,7 +268,8 @@ class MainActivity : AppCompatActivity() {
             val isSalesPending = notificationOpenSales.value
             LaunchedEffect(isSalesPending) {
                 if (isSalesPending) {
-                    pagerState.scrollToPage(SALES_PAGE)
+                    pagerState.scrollToPage(GUMROAD_PAGE)
+                    gumroadSection = GumroadSection.SALES
                     notificationOpenSales.value = false
                     sheetTarget = null
                     gumroadViewModel.refreshSales(force = true)
@@ -399,17 +402,15 @@ class MainActivity : AppCompatActivity() {
                                         onConnect = gumroadViewModel::connect,
                                     )
                                 } else {
-                                    val isActive = pagerState.settledPage == page
-                                    when (gumroadTabAt(page)) {
-                                        GumroadTab.PAYOUTS ->
-                                            PayoutsPage(
-                                                viewModel = gumroadViewModel,
-                                                sheetTransition = sheetTransition,
-                                                onPayoutClick = { openTarget(payoutTarget(it.key, fromPayoutsPage = true)) },
-                                                modifier = scrollContentModifier,
-                                            )
-                                        GumroadTab.SALES -> SalesPage(gumroadViewModel, isActive, scrollContentModifier)
-                                    }
+                                    GumroadPage(
+                                        viewModel = gumroadViewModel,
+                                        section = gumroadSection,
+                                        onSectionChange = { gumroadSection = it },
+                                        isActive = pagerState.settledPage == page,
+                                        sheetTransition = sheetTransition,
+                                        onPayoutClick = { openTarget(payoutTarget(it.key, fromPayoutsPage = true)) },
+                                        modifier = scrollContentModifier,
+                                    )
                                 }
                             }
 
@@ -528,7 +529,7 @@ class MainActivity : AppCompatActivity() {
                                         HapticUtil.performCreatedHaptic(rootView)
                                     },
                                     onShowPayout = {
-                                        val page = if (it.source == PayoutSource.GITHUB) sponsorsPage else PAYOUTS_PAGE
+                                        val page = if (it.source == PayoutSource.GITHUB) sponsorsPage else GUMROAD_PAGE
                                         jumpTo(page ?: HOME_PAGE, payoutTarget(it.key, fromPayoutsPage = page != null))
                                     },
                                     onShowDeposit = { jumpTo(HOME_PAGE, TransactionSheetTarget(it.id, TransactionSheetMode.DETAILS)) },
@@ -575,10 +576,8 @@ class MainActivity : AppCompatActivity() {
 }
 
 private const val HOME_PAGE = 0
-private const val PAYOUTS_PAGE = 1
-private const val SALES_PAGE = 2
-
-private fun gumroadTabAt(page: Int): GumroadTab = GumroadTab.entries[(page - 1).coerceIn(GumroadTab.entries.indices)]
+private const val GUMROAD_PAGE = 1
+private const val SPONSORS_PAGE = 2
 
 // Matches BlurredScreen's own resting height, so nothing jumps when the override takes over.
 private val RESTING_BOTTOM_BLUR_EXTRA = 96.dp
