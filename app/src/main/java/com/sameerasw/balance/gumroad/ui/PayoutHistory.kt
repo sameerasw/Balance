@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,6 +40,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import com.sameerasw.balance.R
@@ -50,6 +52,7 @@ import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
 import com.sameerasw.balance.ui.sheets.payoutSurfaceKey
 import com.sameerasw.balance.ui.sheets.payoutTarget
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
+import com.sameerasw.balance.ui.theme.GoogleSansFlexWide
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import java.time.Instant
@@ -377,9 +380,9 @@ private fun SummaryCardView(card: SummaryCard) {
                 card.label?.let { Text(text = it, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
                 Text(
                     text = card.value,
-                    style = MaterialTheme.typography.headlineLarge.copy(fontFamily = GoogleSansFlexRounded),
+                    style = MaterialTheme.typography.displaySmall.copy(fontFamily = GoogleSansFlexWide),
+                    autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = 36.sp),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
                 card.caption?.takeIf { it.isNotBlank() }?.let {
                     Text(text = it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

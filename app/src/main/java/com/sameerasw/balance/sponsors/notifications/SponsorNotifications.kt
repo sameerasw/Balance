@@ -1,6 +1,5 @@
 package com.sameerasw.balance.sponsors.notifications
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -11,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import com.sameerasw.balance.MainActivity
 import com.sameerasw.balance.R
 import com.sameerasw.balance.gumroad.notifications.SaleNotifications
+import com.sameerasw.balance.notifications.AppChannel
 import com.sameerasw.balance.sponsors.data.api.SponsorActivityDto
 import com.sameerasw.balance.sponsors.data.api.SponsorDto
 import com.sameerasw.balance.sponsors.data.api.SponsorTierDto
@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 object SponsorNotifications {
     const val EXTRA_OPEN_SPONSORS = "open_sponsors"
 
-    private const val CHANNEL = "github_sponsors"
     private const val SPONSOR_ID = 3001
     private const val SUMMARY_ID = 3002
     private const val REQUEST_CODE = 3001
@@ -37,9 +36,6 @@ object SponsorNotifications {
     ) {
         if (sponsors.isEmpty() || !SaleNotifications.hasPermission(context)) return
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, context.getString(R.string.sponsors_channel), NotificationManager.IMPORTANCE_DEFAULT),
-        )
         sponsors.forEachIndexed { index, sponsor ->
             val notification =
                 base(context)
@@ -75,10 +71,11 @@ object SponsorNotifications {
 
     private fun base(context: Context): NotificationCompat.Builder =
         NotificationCompat
-            .Builder(context, CHANNEL)
+            .Builder(context, AppChannel.GITHUB_SPONSORS.id)
             .setSmallIcon(R.drawable.brand_github)
             .setColor(SPONSORS_PINK)
-            .setGroup(CHANNEL)
+            .setGroup(AppChannel.GITHUB_SPONSORS.id)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setContentIntent(
                 PendingIntent.getActivity(

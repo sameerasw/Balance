@@ -7,16 +7,15 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Shader
 import android.util.LruCache
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.res.ResourcesCompat
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
+import com.sameerasw.balance.ui.components.SpendingRing
 import com.sameerasw.balance.ui.components.pastelColor
 import com.sameerasw.balance.ui.components.richColor
-import kotlin.math.max
 
 object WidgetGraphics {
     private const val AVATAR_SCALE = 2f
@@ -81,30 +80,10 @@ object WidgetGraphics {
         sizeDp: Float,
     ): Bitmap {
         val size = (sizeDp * context.resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        val stroke = size * 0.13f
+        val density = context.resources.displayMetrics.density
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val bounds = RectF(stroke / 2, stroke / 2, size - stroke / 2, size - stroke / 2)
-        val paint =
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = stroke
-                strokeCap = Paint.Cap.ROUND
-                color = trackColor
-            }
-        canvas.drawOval(bounds, paint)
-        // Round caps stick out past the arc's ends by half the stroke
-        val cap = Math.toDegrees((stroke / 2 / (bounds.width() / 2)).toDouble()).toFloat()
-        val inset = cap + GAP_DEGREES / 2
-        var start = -90f
-        slices.forEach { (fraction, sliceColor) ->
-            val sweep = fraction * 360f
-            if (sweep > inset * 2) {
-                paint.color = sliceColor
-                canvas.drawArc(bounds, start + inset, max(sweep - inset * 2, 0.1f), false, paint)
-            }
-            start += sweep
-        }
+        SpendingRing(size = size.toFloat(), stroke = size * 0.15f, gap = 3 * density, corner = 6 * density, minLength = 3 * density)
+            .draw(Canvas(bitmap), slices, trackColor)
         return bitmap
     }
 
@@ -119,5 +98,4 @@ object WidgetGraphics {
         return BitmapFactory.decodeFile(path, options)
     }
 
-    private const val GAP_DEGREES = 4f
 }

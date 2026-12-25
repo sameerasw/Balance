@@ -2,7 +2,6 @@ package com.sameerasw.balance.gumroad.notifications
 
 import android.Manifest
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -15,13 +14,12 @@ import com.sameerasw.balance.MainActivity
 import com.sameerasw.balance.R
 import com.sameerasw.balance.gumroad.data.api.SaleDto
 import com.sameerasw.balance.gumroad.ui.GumroadFormat
+import com.sameerasw.balance.notifications.AppChannel
 import java.time.OffsetDateTime
 
 object SaleNotifications {
     const val EXTRA_OPEN_SALES = "open_sales"
 
-    private const val SALES_CHANNEL = "gumroad_sales"
-    private const val RECURRING_CHANNEL = "gumroad_recurring_sales"
     private const val SALE_ID = 2001
     private const val SUMMARY_ID = 2002
     private const val PING_TEST_ID = 2003
@@ -37,17 +35,15 @@ object SaleNotifications {
         sales: List<SaleDto>,
     ) {
         if (sales.isEmpty() || !hasPermission(context)) return
-        createChannels(context)
         val (recurring, purchases) = sales.partition { it.isRecurring }
-        postGroup(context, SALES_CHANNEL, purchases)
-        postGroup(context, RECURRING_CHANNEL, recurring)
+        postGroup(context, AppChannel.GUMROAD_SALES, purchases)
+        postGroup(context, AppChannel.GUMROAD_RECURRING, recurring)
     }
 
     fun postPingTest(context: Context) {
         if (!hasPermission(context)) return
-        createChannels(context)
         val notification =
-            base(context, SALES_CHANNEL)
+            base(context, AppChannel.CONNECTION_TEST)
                 .setContentTitle(context.getString(R.string.gumroad_ping_test_title))
                 .setContentText(context.getString(R.string.gumroad_ping_test_text))
                 .setLargeIcon(logo(context))
@@ -77,29 +73,29 @@ object SaleNotifications {
 
     private fun postGroup(
         context: Context,
-        channel: String,
+        channel: AppChannel,
         sales: List<SaleDto>,
     ) {
         if (sales.isEmpty()) return
         val manager = context.getSystemService(NotificationManager::class.java)
         val showing =
             manager.activeNotifications
-                .filter { it.id == SALE_ID && it.notification.group == channel }
+                .filter { it.id == SALE_ID && it.notification.group == channel.id }
                 .associate { it.tag to it.notification.summaryLine() }
         val posted =
             sales.mapIndexed { index, sale ->
                 // One sound for the whole batch
-                val notification = build(context, channel, sale, isSilent = channel == RECURRING_CHANNEL || index < sales.lastIndex)
+                val notification = build(context, channel, sale, isSilent = channel == AppChannel.GUMROAD_RECURRING || index < sales.lastIndex)
                 manager.notify(sale.id, SALE_ID, notification)
                 sale.id to notification.summaryLine()
             }
         val lines = (showing + posted).values.toList()
-        if (lines.size > 1) manager.notify(channel, SUMMARY_ID, summary(context, channel, lines))
+        if (lines.size > 1) manager.notify(channel.id, SUMMARY_ID, summary(context, channel, lines))
     }
 
     private fun build(
         context: Context,
-        channel: String,
+        channel: AppChannel,
         sale: SaleDto,
         isSilent: Boolean,
     ): Notification {
@@ -136,11 +132,11 @@ object SaleNotifications {
 
     private fun summary(
         context: Context,
-        channel: String,
+        channel: AppChannel,
         lines: List<CharSequence>,
     ): Notification {
         val pluralRes =
-            if (channel == RECURRING_CHANNEL) R.plurals.gumroad_notification_recurring_count else R.plurals.gumroad_notification_sale_count
+            if (channel == AppChannel.GUMROAD_RECURRING) R.plurals.gumroad_notification_recurring_count else R.plurals.gumroad_notification_sale_count
         val title = context.resources.getQuantityString(pluralRes, lines.size, lines.size)
         return base(context, channel)
             .setContentTitle(title)
@@ -157,13 +153,13 @@ object SaleNotifications {
 
     private fun base(
         context: Context,
-        channel: String,
+        channel: AppChannel,
     ): NotificationCompat.Builder =
         NotificationCompat
-            .Builder(context, channel)
+            .Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_gumroad_glyph)
             .setColor(GUMROAD_PINK)
-            .setGroup(channel)
+            .setGroup(channel.id)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setContentIntent(openSales(context))
             .setAutoCancel(true)
@@ -188,14 +184,4 @@ object SaleNotifications {
                 .putExtra(EXTRA_OPEN_SALES, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-
-    private fun createChannels(context: Context) {
-        context.getSystemService(NotificationManager::class.java).createNotificationChannels(
-            listOf(
-                NotificationChannel(SALES_CHANNEL, context.getString(R.string.gumroad_sales_channel), NotificationManager.IMPORTANCE_DEFAULT),
-                // Low importance makes no sound but still shows its icon in the status bar, unlike minimum
-                NotificationChannel(RECURRING_CHANNEL, context.getString(R.string.gumroad_recurring_channel), NotificationManager.IMPORTANCE_LOW),
-            ),
-        )
-    }
 }

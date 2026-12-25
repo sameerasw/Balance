@@ -2,8 +2,6 @@ package com.sameerasw.balance.reminders
 
 import android.Manifest
 import android.app.AlarmManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -16,6 +14,7 @@ import com.sameerasw.balance.MainActivity
 import com.sameerasw.balance.R
 import com.sameerasw.balance.data.local.BalanceDatabase
 import com.sameerasw.balance.data.repository.SettingsRepository
+import com.sameerasw.balance.notifications.AppChannel
 import com.sameerasw.balance.widget.Widgets
 import java.time.Instant
 import java.time.LocalDate
@@ -30,7 +29,6 @@ import kotlinx.coroutines.launch
 // A once-a-day nudge to log transactions. It says nothing on days something was already logged, and
 // gets more insistent the longer nothing has been.
 object DailyReminder {
-    private const val CHANNEL_ID = "daily_reminder"
     private const val NOTIFICATION_ID = 1001
     private const val REQUEST_CODE = 1001
 
@@ -84,10 +82,6 @@ object DailyReminder {
         isUrgent: Boolean,
     ) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, context.getString(R.string.reminder_channel), NotificationManager.IMPORTANCE_DEFAULT),
-        )
         val openApp =
             PendingIntent.getActivity(
                 context,
@@ -97,12 +91,11 @@ object DailyReminder {
             )
         val notification =
             NotificationCompat
-                .Builder(context, CHANNEL_ID)
+                .Builder(context, (if (isUrgent) AppChannel.REMINDER_MISSED else AppChannel.REMINDER).id)
                 .setSmallIcon(R.drawable.ic_stat_name)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setPriority(if (isUrgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setContentIntent(openApp)
                 .setAutoCancel(true)

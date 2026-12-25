@@ -1,6 +1,5 @@
 package com.sameerasw.balance.coffee.notifications
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -15,11 +14,11 @@ import com.sameerasw.balance.coffee.ui.amountLabel
 import com.sameerasw.balance.coffee.ui.supportLabel
 import com.sameerasw.balance.coffee.ui.supporterName
 import com.sameerasw.balance.gumroad.notifications.SaleNotifications
+import com.sameerasw.balance.notifications.AppChannel
 
 object CoffeeNotifications {
     const val EXTRA_OPEN_COFFEE = "open_coffee"
 
-    private const val CHANNEL = "coffee_support"
     private const val SUPPORT_ID = 4001
     private const val SUMMARY_ID = 4002
     private const val WEBHOOK_TEST_ID = 4003
@@ -31,12 +30,24 @@ object CoffeeNotifications {
         support: List<CoffeeEventDto>,
     ) {
         if (support.isEmpty() || !SaleNotifications.hasPermission(context)) return
-        val manager = manager(context)
+        val (members, payments) = support.partition { it.isSubscription }
+        postGroup(context, AppChannel.COFFEE_SUPPORT, payments)
+        postGroup(context, AppChannel.COFFEE_MEMBERS, members)
+    }
+
+    private fun postGroup(
+        context: Context,
+        channel: AppChannel,
+        support: List<CoffeeEventDto>,
+    ) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        val isMembers = channel == AppChannel.COFFEE_MEMBERS
+        val titleRes = if (isMembers) R.string.coffee_notification_member else R.string.coffee_notification_support
+        val publicTitleRes = if (isMembers) R.string.coffee_members_channel else R.string.coffee_channel
         support.forEachIndexed { index, event ->
-            val titleRes = if (event.isSubscription) R.string.coffee_notification_member else R.string.coffee_notification_support
             val text = "${context.supporterName(event)} · ${context.supportLabel(event)}"
             val notification =
-                base(context)
+                base(context, channel)
                     .setContentTitle(context.getString(titleRes, context.amountLabel(event)))
                     .setContentText(text)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(listOfNotNull(text, event.note).joinToString("\n")))
@@ -45,21 +56,21 @@ object CoffeeNotifications {
                     // One sound for the whole batch
                     .setSilent(index < support.lastIndex)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                    .setPublicVersion(base(context).setContentTitle(context.getString(R.string.coffee_channel)).build())
+                    .setPublicVersion(base(context, channel).setContentTitle(context.getString(publicTitleRes)).build())
                     .build()
             manager.notify(event.id, SUPPORT_ID, notification)
         }
-        if (support.size > 1) manager.notify(SUMMARY_ID, base(context).setGroupSummary(true).setSilent(true).build())
+        if (support.size > 1) manager.notify(channel.id, SUMMARY_ID, base(context, channel).setGroupSummary(true).setSilent(true).build())
     }
 
     fun postWebhookTest(context: Context) {
         if (!SaleNotifications.hasPermission(context)) return
         val notification =
-            base(context)
+            base(context, AppChannel.CONNECTION_TEST)
                 .setContentTitle(context.getString(R.string.coffee_webhook_test_title))
                 .setContentText(context.getString(R.string.coffee_webhook_test_text))
                 .build()
-        manager(context).notify(WEBHOOK_TEST_ID, notification)
+        context.getSystemService(NotificationManager::class.java).notify(WEBHOOK_TEST_ID, notification)
     }
 
     fun postTest(context: Context) =
@@ -83,19 +94,16 @@ object CoffeeNotifications {
             ),
         )
 
-    private fun manager(context: Context): NotificationManager =
-        context.getSystemService(NotificationManager::class.java).also {
-            it.createNotificationChannel(
-                NotificationChannel(CHANNEL, context.getString(R.string.coffee_channel), NotificationManager.IMPORTANCE_DEFAULT),
-            )
-        }
-
-    private fun base(context: Context): NotificationCompat.Builder =
+    private fun base(
+        context: Context,
+        channel: AppChannel,
+    ): NotificationCompat.Builder =
         NotificationCompat
-            .Builder(context, CHANNEL)
+            .Builder(context, channel.id)
             .setSmallIcon(R.drawable.rounded_local_cafe_24)
             .setColor(COFFEE_YELLOW)
-            .setGroup(CHANNEL)
+            .setGroup(channel.id)
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setContentIntent(
                 PendingIntent.getActivity(

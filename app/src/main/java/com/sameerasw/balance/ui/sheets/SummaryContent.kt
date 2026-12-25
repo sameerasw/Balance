@@ -28,11 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +44,7 @@ import com.sameerasw.balance.domain.model.RecurringTransaction
 import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.ui.components.CategoryIcon
+import com.sameerasw.balance.ui.components.SpendingRing
 import com.sameerasw.balance.ui.components.iconRes
 import com.sameerasw.balance.ui.components.labelRes
 import com.sameerasw.balance.ui.features.occurrenceKey
@@ -227,7 +226,7 @@ private fun slicePalette(): List<Color> {
     )
 }
 
-// A donut with a small gap between slices. It sweeps in whenever the data changes.
+// Sweeps in whenever the data changes.
 @Composable
 private fun SpendingDonut(
     slices: List<Slice>,
@@ -239,33 +238,20 @@ private fun SpendingDonut(
         progress.snapTo(0f)
         progress.animateTo(1f, spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessVeryLow))
     }
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest.toArgb()
     val total = slices.sumOf { it.cents }.toFloat()
+    val shares = slices.mapIndexed { index, slice -> slice.cents / total to colors[index % colors.size].toArgb() }
 
     Canvas(modifier = modifier) {
-        val stroke = DONUT_STROKE.toPx()
-        val inset = stroke / 2
-        val arcSize = Size(size.width - stroke, size.height - stroke)
-        val topLeft = Offset(inset, inset)
-        drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke))
-        if (total <= 0f) return@Canvas
-        // Round caps reach past each end, so the gap leaves room for them.
-        val gapDegrees = if (slices.size > 1) (stroke / (arcSize.width / 2)) * (180f / Math.PI.toFloat()) else 0f
-        var start = -90f
-        slices.forEachIndexed { index, slice ->
-            val sweep = slice.cents / total * 360f * progress.value
-            val drawn = (sweep - gapDegrees).coerceAtLeast(0.1f)
-            drawArc(
-                color = colors[index % colors.size],
-                startAngle = start + gapDegrees / 2,
-                sweepAngle = drawn,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(stroke, cap = StrokeCap.Round),
+        val ring =
+            SpendingRing(
+                size = size.minDimension,
+                stroke = DONUT_STROKE.toPx(),
+                gap = DONUT_GAP.toPx(),
+                corner = DONUT_CORNER.toPx(),
+                minLength = DONUT_MIN_LENGTH.toPx(),
             )
-            start += sweep
-        }
+        ring.draw(drawContext.canvas.nativeCanvas, shares, track, progress.value)
     }
 }
 
@@ -326,5 +312,8 @@ private fun SliceRow(
     }
 }
 
-private val DONUT_SIZE = 200.dp
-private val DONUT_STROKE = 28.dp
+private val DONUT_SIZE = 220.dp
+private val DONUT_STROKE = 32.dp
+private val DONUT_GAP = 4.dp
+private val DONUT_CORNER = 8.dp
+private val DONUT_MIN_LENGTH = 4.dp

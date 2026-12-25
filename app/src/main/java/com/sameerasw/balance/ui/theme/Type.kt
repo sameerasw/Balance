@@ -27,6 +27,21 @@ val GoogleSansFlexRounded =
         ),
     )
 
+// The balance header's look when it's fully pulled open.
+@OptIn(ExperimentalTextApi::class)
+val GoogleSansFlexWide =
+    FontFamily(
+        Font(
+            R.font.google_sans_flex,
+            variationSettings =
+                FontVariation.Settings(
+                    FontVariation.width(125f),
+                    FontVariation.weight(700),
+                    FontVariation.Setting("ROND", 100f),
+                ),
+        ),
+    )
+
 val Typography =
     Typography(
         displayLarge =

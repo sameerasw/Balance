@@ -160,6 +160,8 @@
     <string name="backup_restored">Restored %1$d transactions and %2$d types</string>
     <string name="backup_failed">Couldn\'t read or write that file</string>
     <string name="reminder_channel">Daily reminder</string>
+    <string name="reminder_missed_channel">Missed days reminder</string>
+    <string name="connection_test_channel">Connection tests</string>
     <string name="reminder_first_title">Start your log</string>
     <string name="reminder_first_text">Add today\'s first transaction to get your balance going.</string>
     <string name="reminder_today_title">Anything spent today?</string>
@@ -341,6 +343,7 @@
         <item quantity="other">%1$d coffees</item>
     </plurals>
     <string name="coffee_channel">New support</string>
+    <string name="coffee_members_channel">New members</string>
     <string name="coffee_notification_support">New support · %1$s</string>
     <string name="coffee_notification_member">New member · %1$s</string>
     <string name="coffee_webhook_test_title">Buy Me a Coffee alerts are working</string>
