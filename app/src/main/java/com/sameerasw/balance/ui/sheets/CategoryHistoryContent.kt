@@ -27,10 +27,6 @@ import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
 import com.sameerasw.balance.ui.theme.amountColor
 import com.sameerasw.balance.ui.theme.readablePastel
 import com.sameerasw.balance.utils.FormatUtil
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 // Every transaction of one type, newest first. Each row shares its surface with the transaction's chat
 // bubble, so bubbles on screen fly into their rows as the sheet opens and back as it closes.
@@ -99,11 +95,6 @@ private fun HistoryRow(transaction: Transaction) {
         } else {
             RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomEnd = 6.dp, bottomStart = 24.dp)
         }
-    val date =
-        Instant
-            .ofEpochMilli(transaction.timestamp)
-            .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 
     Surface(
         shape = shape,
@@ -120,7 +111,7 @@ private fun HistoryRow(transaction: Transaction) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "$date · ${FormatUtil.formatTime(context, transaction.timestamp)}",
+                    text = FormatUtil.formatDateTime(context, transaction.timestamp),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

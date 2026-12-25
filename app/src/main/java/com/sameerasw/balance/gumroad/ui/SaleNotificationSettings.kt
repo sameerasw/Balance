@@ -129,7 +129,7 @@ fun SaleNotificationSettings() {
                         checkMinutes = it
                         SaleChecks.schedule(context, restart = true)
                     },
-                    labelProvider = { it.toString() },
+                    labelProvider = { FormatUtil.formatCount(it) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -171,7 +171,7 @@ private fun SaleMinimumSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             RollingText(
-                text = "$" + FormatUtil.formatInputForDisplay(input),
+                text = GumroadFormat.withSymbol(FormatUtil.formatInputForDisplay(input), "USD"),
                 style = MaterialTheme.typography.displayMedium.copy(fontFamily = GoogleSansFlexRounded),
                 color = MaterialTheme.colorScheme.primary,
                 anchorEnd = false,

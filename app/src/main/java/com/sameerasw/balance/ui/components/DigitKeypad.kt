@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
+import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import kotlinx.coroutines.delay
 
@@ -87,7 +88,7 @@ fun DigitKeypad(
                             when (key) {
                                 is KeypadKey.Digit ->
                                     KeypadTextKey(
-                                        label = key.value.toString(),
+                                        label = FormatUtil.formatCount(key.value.digitToInt()),
                                         onClick = { onDigit(key.value) },
                                         interaction = interaction,
                                         modifier = keyModifier,
@@ -95,7 +96,7 @@ fun DigitKeypad(
 
                                 KeypadKey.Decimal ->
                                     KeypadTextKey(
-                                        label = ".",
+                                        label = FormatUtil.decimalSeparator.toString(),
                                         onClick = onDecimal,
                                         interaction = interaction,
                                         enabled = showDecimal,

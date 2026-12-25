@@ -24,6 +24,7 @@ import com.sameerasw.balance.domain.model.Transaction
 import com.sameerasw.balance.domain.model.TransactionDraft
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.utils.CategoryImageStore
+import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import com.sameerasw.balance.widget.SummaryWidget
 import com.sameerasw.balance.widget.Widgets
@@ -356,6 +357,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun check(context: Context) {
         nowMillis.value = System.currentTimeMillis()
+        FormatUtil.refreshDeviceFormat(context)
         val repo = SettingsRepository(context)
         isPitchBlackThemeEnabled.value = repo.isPitchBlackThemeEnabled()
         isBlurEnabled.value = repo.isBlurEnabled()

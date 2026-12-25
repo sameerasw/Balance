@@ -56,12 +56,11 @@ import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
 import com.sameerasw.balance.ui.sheets.payoutSurfaceKey
 import com.sameerasw.balance.ui.sheets.payoutTarget
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
+import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun PayoutsPage(
@@ -255,7 +254,7 @@ private fun MonthRow(
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                text = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())),
+                text = FormatUtil.formatMonth(month),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

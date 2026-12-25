@@ -58,7 +58,6 @@ import com.sameerasw.balance.utils.HapticUtil
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 // The details layout of TransactionSheet: everything known about one transaction, with a shortcut
@@ -117,11 +116,7 @@ fun TransactionDetailsContent(
             category.isCustom -> transaction.note.ifBlank { stringResource(R.string.category_custom) }
             else -> category.name
         }
-    val fullDate =
-        Instant
-            .ofEpochMilli(transaction.timestamp)
-            .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
+    val fullDate = FormatUtil.formatDate(transaction.timestamp, FormatStyle.FULL)
 
     Column(
         modifier =

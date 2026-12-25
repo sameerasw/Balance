@@ -31,12 +31,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
 import com.sameerasw.balance.ui.theme.amountColor
+import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 // Money in and out on one day.
@@ -63,7 +62,7 @@ fun ActivityCalendarCard(
     val view = LocalView.current
     var month by remember { mutableStateOf(YearMonth.from(initialDate)) }
     val today = LocalDate.now()
-    val firstDayOfWeek = remember { WeekFields.of(Locale.getDefault()).firstDayOfWeek }
+    val firstDayOfWeek = remember { FormatUtil.firstDayOfWeek() }
     val busiest = remember(month, dailyTotals) {
         (1..month.lengthOfMonth()).maxOfOrNull { dailyTotals[month.atDay(it)]?.largest ?: 0L }?.coerceAtLeast(1L) ?: 1L
     }
@@ -90,7 +89,7 @@ fun ActivityCalendarCard(
                     )
                 }
                 Text(
-                    text = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())),
+                    text = FormatUtil.formatMonth(month),
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
@@ -183,7 +182,7 @@ private fun DayCell(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = date.dayOfMonth.toString(),
+            text = FormatUtil.formatCount(date.dayOfMonth),
             style = MaterialTheme.typography.bodyMedium,
             color = textColor,
         )

@@ -2,13 +2,21 @@ package com.sameerasw.balance.utils
 
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.compose.runtime.mutableStateOf
+import androidx.core.text.util.LocalePreferences
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
+import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
+import java.time.format.FormatStyle
+import java.time.temporal.WeekFields
 import java.util.Date
 import java.util.Locale
 
@@ -19,35 +27,69 @@ object FormatUtil {
             maximumFractionDigits = 2
         }.format(BigDecimal.valueOf(amountCents, 2))
 
-    // Reads like "20th Nov, Mon".
-    fun formatDate(timestamp: Long): String {
-        val locale = Locale.getDefault()
-        val dateTime = Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault())
-        val day = dateTime.dayOfMonth
-        val month = dateTime.format(DateTimeFormatter.ofPattern("MMM", locale))
-        val weekday = dateTime.format(DateTimeFormatter.ofPattern("EEE", locale))
-        return "${day}${ordinalSuffix(day, locale)} $month, $weekday"
-    }
+    fun formatCount(count: Int): String = NumberFormat.getIntegerInstance(Locale.getDefault()).format(count)
+
+    fun formatPercent(fraction: Float): String = NumberFormat.getPercentInstance(Locale.getDefault()).format(fraction)
+
+    // The weekday, day and month, in the order the device's region writes them.
+    fun formatDate(timestamp: Long): String = localDate(timestamp).format(bestFormatter("EEEdMMM"))
+
+    fun formatDate(
+        date: LocalDate,
+        style: FormatStyle,
+    ): String = date.format(DateTimeFormatter.ofLocalizedDate(style).localized())
+
+    fun formatDate(
+        timestamp: Long,
+        style: FormatStyle,
+    ): String = formatDate(localDate(timestamp), style)
+
+    fun formatMonth(month: YearMonth): String = month.format(bestFormatter("yMMMM"))
 
     // Follows the device's 12/24-hour setting.
     fun formatTime(
         context: Context,
         timestamp: Long,
-    ): String = DateFormat.getTimeFormat(context).format(Date(timestamp))
-
-    // English ordinals only; other languages get the plain day number.
-    private fun ordinalSuffix(
-        day: Int,
-        locale: Locale,
     ): String {
-        if (locale.language != Locale.ENGLISH.language) return ""
-        if (day in 11..13) return "th"
-        return when (day % 10) {
-            1 -> "st"
-            2 -> "nd"
-            3 -> "rd"
-            else -> "th"
-        }
+        observeDeviceFormat()
+        return DateFormat.getTimeFormat(context).format(Date(timestamp))
+    }
+
+    fun formatDateTime(
+        context: Context,
+        timestamp: Long,
+    ): String = "${formatDate(timestamp, FormatStyle.MEDIUM)} · ${formatTime(context, timestamp)}"
+
+    // Includes the regional preference that can be set apart from the language.
+    fun firstDayOfWeek(): DayOfWeek {
+        val preferred = LocalePreferences.getFirstDayOfWeek()
+        return DayOfWeek.entries.firstOrNull { it.name.take(3).equals(preferred, ignoreCase = true) }
+            ?: WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    }
+
+    val decimalSeparator: Char
+        get() = DecimalFormatSymbols.getInstance(Locale.getDefault()).decimalSeparator
+
+    // Changing the clock format or time zone doesn't restart an activity, so text on screen watches this instead.
+    fun refreshDeviceFormat(context: Context) {
+        deviceFormat.value = DateFormat.is24HourFormat(context) to ZoneId.systemDefault()
+    }
+
+    private val deviceFormat = mutableStateOf<Pair<Boolean, ZoneId>?>(null)
+
+    private fun observeDeviceFormat() = deviceFormat.value
+
+    private fun localDate(timestamp: Long): LocalDate {
+        observeDeviceFormat()
+        return Instant.ofEpochMilli(timestamp).atZone(ZoneId.systemDefault()).toLocalDate()
+    }
+
+    private fun bestFormatter(skeleton: String): DateTimeFormatter =
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.getDefault(), skeleton)).localized()
+
+    private fun DateTimeFormatter.localized(): DateTimeFormatter {
+        val locale = Locale.getDefault()
+        return withLocale(locale).withDecimalStyle(DecimalStyle.of(locale))
     }
 
     // Accepts digits with at most one '.' and two decimals; returns null for anything else or zero.
@@ -65,7 +107,9 @@ object FormatUtil {
         val whole = input.substringBefore('.')
         val grouped =
             NumberFormat.getIntegerInstance(Locale.getDefault()).format(whole.toBigIntegerOrNull() ?: BigInteger.ZERO)
-        return if (input.contains('.')) grouped + symbols.decimalSeparator + input.substringAfter('.') else grouped
+        if (!input.contains('.')) return grouped
+        val decimals = input.substringAfter('.').map { symbols.zeroDigit + it.digitToInt() }.joinToString("")
+        return grouped + symbols.decimalSeparator + decimals
     }
 
     // Plain keypad text for an amount, without grouping or trailing zeros: 1250 -> "12.5".

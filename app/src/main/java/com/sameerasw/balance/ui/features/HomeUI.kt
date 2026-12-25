@@ -180,12 +180,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.time.temporal.WeekFields
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -281,7 +278,7 @@ fun HomeScreen(
         toggledMonths = if (month in toggledMonths) toggledMonths - month else toggledMonths + month
     }
     val entries =
-        remember(transactions, monthSummaries, suggestions, payouts, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, searchTokens, categories, toggledMonths) {
+        remember(ZoneId.systemDefault(), transactions, monthSummaries, suggestions, payouts, recurringRules, isSubscriptionsView, subscriptionFrequency, searchQuery, searchTokens, categories, toggledMonths) {
             if (searchQuery != null) {
                 buildSearchEntries(transactions, categories, searchQuery, pickedTokens)
             } else if (isSubscriptionsView) {
@@ -292,7 +289,7 @@ fun HomeScreen(
         }
     // Money moved each day, for tinting the jump-to-date calendar.
     val dailyTotals =
-        remember(transactions) {
+        remember(ZoneId.systemDefault(), transactions) {
             val zone = ZoneId.systemDefault()
             transactions
                 .groupBy { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() }
@@ -496,7 +493,7 @@ fun HomeScreen(
 
                             is ChatEntry.MonthStart ->
                                 PeriodStartDivider(
-                                    label = formatMonth(entry.month),
+                                    label = FormatUtil.formatMonth(entry.month),
                                     onClick = if (entry.collapsible) ({ toggleMonth(entry.month) }) else null,
                                 )
 
@@ -1301,12 +1298,10 @@ private fun periodStart(
 ): LocalDate =
     when (frequency) {
         RepeatFrequency.DAILY -> date
-        RepeatFrequency.WEEKLY -> date.with(TemporalAdjusters.previousOrSame(WeekFields.of(Locale.getDefault()).firstDayOfWeek))
+        RepeatFrequency.WEEKLY -> date.with(TemporalAdjusters.previousOrSame(FormatUtil.firstDayOfWeek()))
         RepeatFrequency.MONTHLY -> date.withDayOfMonth(1)
         RepeatFrequency.YEARLY -> date.withDayOfYear(1)
     }
-
-private fun formatMonth(month: YearMonth): String = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
 
 @Composable
 private fun periodLabel(
@@ -1314,10 +1309,10 @@ private fun periodLabel(
     frequency: RepeatFrequency,
 ): String =
     when (frequency) {
-        RepeatFrequency.DAILY -> start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        RepeatFrequency.DAILY -> FormatUtil.formatDate(start, FormatStyle.MEDIUM)
         RepeatFrequency.WEEKLY ->
-            stringResource(R.string.subscriptions_week_of, start.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
-        RepeatFrequency.MONTHLY -> formatMonth(YearMonth.from(start))
+            stringResource(R.string.subscriptions_week_of, FormatUtil.formatDate(start, FormatStyle.MEDIUM))
+        RepeatFrequency.MONTHLY -> FormatUtil.formatMonth(YearMonth.from(start))
         RepeatFrequency.YEARLY -> start.year.toString()
     }
 
@@ -1474,7 +1469,7 @@ private fun MonthEndBalance(
     onClick: (() -> Unit)? = null,
 ) {
     val monthName =
-        summary.month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault()))
+        FormatUtil.formatMonth(summary.month)
     val clickModifier =
         if (onClick != null) {
             Modifier.clickable(

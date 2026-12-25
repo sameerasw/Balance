@@ -260,7 +260,7 @@ private fun parseDateToEpochMillis(dateStr: String): Long? {
     val formats = listOf("yyyy-MM-dd", "yyyy/MM/dd", "yyyyMMdd", "MM/dd/yyyy", "dd/MM/yyyy")
     for (pattern in formats) {
         try {
-            val sdf = SimpleDateFormat(pattern, Locale.getDefault()).apply {
+            val sdf = SimpleDateFormat(pattern, Locale.ROOT).apply {
                 timeZone = TimeZone.getTimeZone("UTC")
             }
             val parsed = sdf.parse(dateStr)
@@ -271,7 +271,7 @@ private fun parseDateToEpochMillis(dateStr: String): Long? {
 }
 
 private fun formatDateFromEpochMillis(millis: Long): String {
-    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).apply {
+    val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply {
         timeZone = TimeZone.getTimeZone("UTC")
     }
     return sdf.format(Date(millis))

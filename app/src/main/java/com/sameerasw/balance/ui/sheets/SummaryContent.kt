@@ -56,8 +56,6 @@ import com.sameerasw.balance.utils.HapticUtil
 import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 // One slice of the month's spending: a group, an ungrouped type, or transactions with no type.
 private sealed interface SliceKey {
@@ -133,7 +131,7 @@ fun SummaryContent(
                 )
             }
             Text(
-                text = month.format(DateTimeFormatter.ofPattern("LLLL yyyy", Locale.getDefault())),
+                text = FormatUtil.formatMonth(month),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
@@ -316,7 +314,7 @@ private fun SliceRow(
             modifier = Modifier.weight(1f),
         )
         Text(
-            text = "%.0f%%".format(percent),
+            text = FormatUtil.formatPercent(percent / 100f),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

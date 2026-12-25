@@ -58,6 +58,7 @@ import com.sameerasw.balance.sponsors.data.sponsorName
 import com.sameerasw.balance.ui.features.SectionLabel
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
 import com.sameerasw.balance.ui.theme.GoogleSansFlexRounded
+import com.sameerasw.balance.utils.FormatUtil
 
 @Composable
 fun SponsorsPage(
@@ -165,7 +166,7 @@ private fun SponsorTiles(saved: SavedSponsors) {
         )
         SponsorTile(
             iconRes = R.drawable.rounded_heart_smile_24,
-            value = saved.sponsorCount.toString(),
+            value = FormatUtil.formatCount(saved.sponsorCount),
             label = stringResource(R.string.sponsors_active),
             containerColor = colors.tertiaryContainer,
             contentColor = colors.onTertiaryContainer,

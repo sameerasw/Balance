@@ -36,9 +36,6 @@ import com.sameerasw.balance.ui.theme.amountColor
 import com.sameerasw.balance.ui.theme.readablePastel
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 // Details for a suggested repeat: Confirm records it as a transaction at its scheduled time, Stop
@@ -62,11 +59,7 @@ fun SuggestionDetailsContent(
             rule.note.isNotBlank() -> rule.note
             else -> stringResource(if (isDeposit) R.string.transaction_type_deposit else R.string.transaction_type_withdraw)
         }
-    val dueDate =
-        Instant
-            .ofEpochMilli(rule.nextDueAt)
-            .atZone(ZoneId.systemDefault())
-            .format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
+    val dueDate = FormatUtil.formatDate(rule.nextDueAt, FormatStyle.FULL)
 
     Column(
         modifier =

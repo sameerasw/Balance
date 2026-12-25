@@ -16,15 +16,16 @@ import com.sameerasw.balance.MainActivity
 import com.sameerasw.balance.R
 import com.sameerasw.balance.data.local.BalanceDatabase
 import com.sameerasw.balance.data.repository.SettingsRepository
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import com.sameerasw.balance.widget.Widgets
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 // A once-a-day nudge to log transactions. It says nothing on days something was already logged, and
 // gets more insistent the longer nothing has been.
@@ -137,6 +138,18 @@ class DailyReminderReceiver : BroadcastReceiver() {
             }
             // Alarms don't survive a reboot or an app update.
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> DailyReminder.schedule(context)
+            // The alarm is set for a fixed instant, and the widgets show dates.
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_LOCALE_CHANGED -> {
+                DailyReminder.schedule(context)
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        Widgets.updateAll(context)
+                    } finally {
+                        pending.finish()
+                    }
+                }
+            }
         }
     }
 
