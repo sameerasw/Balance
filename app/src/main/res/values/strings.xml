@@ -162,6 +162,7 @@
     <string name="reminder_channel">Daily reminder</string>
     <string name="reminder_missed_channel">Missed days reminder</string>
     <string name="connection_test_channel">Connection tests</string>
+    <string name="notification_test_label">Test</string>
     <string name="reminder_first_title">Start your log</string>
     <string name="reminder_first_text">Add today\'s first transaction to get your balance going.</string>
     <string name="reminder_today_title">Anything spent today?</string>

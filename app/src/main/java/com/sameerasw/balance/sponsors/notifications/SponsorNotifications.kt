@@ -11,6 +11,7 @@ import com.sameerasw.balance.MainActivity
 import com.sameerasw.balance.R
 import com.sameerasw.balance.gumroad.notifications.SaleNotifications
 import com.sameerasw.balance.notifications.AppChannel
+import com.sameerasw.balance.notifications.markAsTest
 import com.sameerasw.balance.sponsors.data.api.SponsorActivityDto
 import com.sameerasw.balance.sponsors.data.api.SponsorDto
 import com.sameerasw.balance.sponsors.data.api.SponsorTierDto
@@ -33,6 +34,7 @@ object SponsorNotifications {
     suspend fun post(
         context: Context,
         sponsors: List<SponsorActivityDto>,
+        isTest: Boolean = false,
     ) {
         if (sponsors.isEmpty() || !SaleNotifications.hasPermission(context)) return
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -46,6 +48,7 @@ object SponsorNotifications {
                     .setShowWhen(true)
                     // One sound for the whole batch
                     .setSilent(index < sponsors.lastIndex)
+                    .markAsTest(context, isTest)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setPublicVersion(base(context).setContentTitle(context.getString(R.string.sponsors_channel)).build())
                     .build()
@@ -67,6 +70,7 @@ object SponsorNotifications {
                     sponsorsTier = SponsorTierDto(isOneTime = false, monthlyPriceInCents = 500),
                 ),
             ),
+            isTest = true,
         )
 
     private fun base(context: Context): NotificationCompat.Builder =

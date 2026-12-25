@@ -15,6 +15,7 @@ import com.sameerasw.balance.coffee.ui.supportLabel
 import com.sameerasw.balance.coffee.ui.supporterName
 import com.sameerasw.balance.gumroad.notifications.SaleNotifications
 import com.sameerasw.balance.notifications.AppChannel
+import com.sameerasw.balance.notifications.markAsTest
 
 object CoffeeNotifications {
     const val EXTRA_OPEN_COFFEE = "open_coffee"
@@ -28,17 +29,19 @@ object CoffeeNotifications {
     fun post(
         context: Context,
         support: List<CoffeeEventDto>,
+        isTest: Boolean = false,
     ) {
         if (support.isEmpty() || !SaleNotifications.hasPermission(context)) return
         val (members, payments) = support.partition { it.isSubscription }
-        postGroup(context, AppChannel.COFFEE_SUPPORT, payments)
-        postGroup(context, AppChannel.COFFEE_MEMBERS, members)
+        postGroup(context, AppChannel.COFFEE_SUPPORT, payments, isTest)
+        postGroup(context, AppChannel.COFFEE_MEMBERS, members, isTest)
     }
 
     private fun postGroup(
         context: Context,
         channel: AppChannel,
         support: List<CoffeeEventDto>,
+        isTest: Boolean,
     ) {
         val manager = context.getSystemService(NotificationManager::class.java)
         val isMembers = channel == AppChannel.COFFEE_MEMBERS
@@ -55,6 +58,7 @@ object CoffeeNotifications {
                     .setShowWhen(true)
                     // One sound for the whole batch
                     .setSilent(index < support.lastIndex)
+                    .markAsTest(context, isTest)
                     .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                     .setPublicVersion(base(context, channel).setContentTitle(context.getString(publicTitleRes)).build())
                     .build()
@@ -92,6 +96,7 @@ object CoffeeNotifications {
                     txn = null,
                 ),
             ),
+            isTest = true,
         )
 
     private fun base(

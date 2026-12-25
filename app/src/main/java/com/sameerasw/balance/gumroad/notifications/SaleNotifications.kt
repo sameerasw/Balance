@@ -15,6 +15,7 @@ import com.sameerasw.balance.R
 import com.sameerasw.balance.gumroad.data.api.SaleDto
 import com.sameerasw.balance.gumroad.ui.GumroadFormat
 import com.sameerasw.balance.notifications.AppChannel
+import com.sameerasw.balance.notifications.markAsTest
 import java.time.OffsetDateTime
 
 object SaleNotifications {
@@ -33,11 +34,12 @@ object SaleNotifications {
     fun post(
         context: Context,
         sales: List<SaleDto>,
+        isTest: Boolean = false,
     ) {
         if (sales.isEmpty() || !hasPermission(context)) return
         val (recurring, purchases) = sales.partition { it.isRecurring }
-        postGroup(context, AppChannel.GUMROAD_SALES, purchases)
-        postGroup(context, AppChannel.GUMROAD_RECURRING, recurring)
+        postGroup(context, AppChannel.GUMROAD_SALES, purchases, isTest)
+        postGroup(context, AppChannel.GUMROAD_RECURRING, recurring, isTest)
     }
 
     fun postPingTest(context: Context) {
@@ -68,29 +70,34 @@ object SaleNotifications {
                 isGiftReceiverPurchase = false,
                 isBundleProductPurchase = false,
             )
-        post(context, listOf(sale, sale.copy(id = "test_recurring", formattedTotalPrice = "$2.49 a month", price = 249, gumroadFee = 75, recurringCharge = true)))
+        val renewal =
+            sale.copy(id = "test_recurring", formattedTotalPrice = "$2.49 a month", price = 249, gumroadFee = 75, recurringCharge = true)
+        post(context, listOf(sale, renewal), isTest = true)
     }
 
     private fun postGroup(
         context: Context,
         channel: AppChannel,
         sales: List<SaleDto>,
+        isTest: Boolean,
     ) {
         if (sales.isEmpty()) return
         val manager = context.getSystemService(NotificationManager::class.java)
         val showing =
             manager.activeNotifications
-                .filter { it.id == SALE_ID && it.notification.group == channel.id }
+                // Only tests have a timeout
+                .filter { it.id == SALE_ID && it.notification.group == channel.id && it.notification.timeoutAfter == 0L }
                 .associate { it.tag to it.notification.summaryLine() }
         val posted =
             sales.mapIndexed { index, sale ->
                 // One sound for the whole batch
-                val notification = build(context, channel, sale, isSilent = channel == AppChannel.GUMROAD_RECURRING || index < sales.lastIndex)
+                val isSilent = channel == AppChannel.GUMROAD_RECURRING || index < sales.lastIndex
+                val notification = build(context, channel, sale, isSilent, isTest)
                 manager.notify(sale.id, SALE_ID, notification)
                 sale.id to notification.summaryLine()
             }
         val lines = (showing + posted).values.toList()
-        if (lines.size > 1) manager.notify(channel.id, SUMMARY_ID, summary(context, channel, lines))
+        if (!isTest && lines.size > 1) manager.notify(channel.id, SUMMARY_ID, summary(context, channel, lines))
     }
 
     private fun build(
@@ -98,6 +105,7 @@ object SaleNotifications {
         channel: AppChannel,
         sale: SaleDto,
         isSilent: Boolean,
+        isTest: Boolean,
     ): Notification {
         val title =
             context.getString(
@@ -121,6 +129,7 @@ object SaleNotifications {
             .setWhen(sale.createdMillis ?: System.currentTimeMillis())
             .setShowWhen(true)
             .setSilent(isSilent)
+            .markAsTest(context, isTest)
             // Hides the amount and the buyer's email on a locked screen
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(
