@@ -5,10 +5,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,20 +51,23 @@ fun ProductsSection(viewModel: GumroadViewModel) {
     var shownId by remember { mutableStateOf<String?>(null) }
     val showError: (String?) -> Unit = { message -> Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
 
-    LaunchedEffect(Unit) { viewModel.loadProducts() }
+    LaunchedEffect(Unit) { viewModel.refreshProducts() }
 
     if (products.items?.isEmpty() == true) return
-    SectionLabel(stringResource(R.string.gumroad_products))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(stringResource(R.string.gumroad_products))
+        if (products.isRefreshing && products.items != null) LoadingIndicator(modifier = Modifier.size(24.dp))
+    }
     RoundedCardContainer(modifier = Modifier.animateContentSize()) {
         items.forEachIndexed { index, product ->
             key(product.id) {
                 ProductRow(product = product, index = index, count = items.size, onClick = { shownId = product.id })
             }
         }
-        if (products.isLoading) {
+        if (products.refreshError != null) {
+            GumroadError(message = products.refreshError, onRetry = { viewModel.refreshProducts(force = true) })
+        } else if (products.items == null) {
             LoadingRow()
-        } else if (products.error != null) {
-            GumroadError(message = products.error, onRetry = { viewModel.loadProducts(refresh = true) })
         }
     }
 

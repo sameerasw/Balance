@@ -14,6 +14,7 @@ import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.domain.model.TransactionType
 import com.sameerasw.balance.gumroad.data.api.GumroadApi
 import com.sameerasw.balance.gumroad.data.api.ProductDto
+import com.sameerasw.balance.gumroad.data.api.ProductsResponse
 import com.sameerasw.balance.gumroad.data.api.SaleDto
 import com.sameerasw.balance.gumroad.data.api.SalesResponse
 import com.sameerasw.balance.gumroad.data.api.UserDto
@@ -51,16 +52,26 @@ class GumroadRepository private constructor(private val context: Context) {
     private val transactionDao = database.transactionDao()
     private val syncLock = Mutex()
     private val salesLock = Mutex()
+    private val cache = GumroadCache(context, gson)
+    private val cacheLock = Mutex()
+    private var isCacheLoaded = false
+    private var salesRefreshedAt = 0L
+    private var productsRefreshedAt = 0L
 
     private val token = MutableStateFlow(account.getString(KEY_TOKEN, null).orEmpty())
     private val _user = MutableStateFlow(readUser())
     private val _startDate = MutableStateFlow(settings.gumroadStartDate())
     private val _isGroupedByMonth = MutableStateFlow(settings.isGumroadGroupedByMonth())
 
+    private val _sales = MutableStateFlow<SalesResponse?>(null)
+    private val _products = MutableStateFlow<List<ProductDto>?>(null)
+
     val isConnected: Boolean
         get() = token.value.isNotEmpty()
 
     val user: StateFlow<UserDto?> = _user.asStateFlow()
+    val sales: StateFlow<SalesResponse?> = _sales.asStateFlow()
+    val products: StateFlow<List<ProductDto>?> = _products.asStateFlow()
     val startDate: StateFlow<LocalDate?> = _startDate.asStateFlow()
     val isGroupedByMonth: StateFlow<Boolean> = _isGroupedByMonth.asStateFlow()
 
@@ -84,6 +95,13 @@ class GumroadRepository private constructor(private val context: Context) {
             token.value = ""
             _user.value = null
             dao.deletePayouts()
+        }
+        cacheLock.withLock {
+            _sales.value = null
+            _products.value = null
+            salesRefreshedAt = 0L
+            productsRefreshedAt = 0L
+            withContext(Dispatchers.IO) { cache.clear() }
         }
         SaleChecks.cancel(context)
         Widgets.updateAll(context)
@@ -139,7 +157,86 @@ class GumroadRepository private constructor(private val context: Context) {
 
     suspend fun refreshUser() = saveUser(request { api.user(bearer(token.value)).user })
 
-    suspend fun sales(pageKey: String?): SalesResponse = request { api.sales(bearer(token.value), after = null, pageKey) }
+    suspend fun loadSaved() =
+        cacheLock.withLock {
+            if (isCacheLoaded || !isConnected) return@withLock
+            withContext(Dispatchers.IO) {
+                _sales.value = cache.read(GumroadCache.SALES, SalesResponse::class.java)
+                _products.value = cache.read(GumroadCache.PRODUCTS, ProductsResponse::class.java)?.products
+            }
+            isCacheLoaded = true
+        }
+
+    val isSalesRefreshDue: Boolean
+        get() = isDue(salesRefreshedAt)
+
+    val isProductsRefreshDue: Boolean
+        get() = isDue(productsRefreshedAt)
+
+    private fun isDue(refreshedAt: Long) = System.currentTimeMillis() - refreshedAt !in 0 until CACHE_FRESH_MS
+
+    // Reads pages until they meet the saved sales. [recheckRecent] also re-reads those that could since have been refunded.
+    suspend fun refreshSales(recheckRecent: Boolean) {
+        loadSaved()
+        val currentToken = token.value
+        val saved = _sales.value
+        val recheckAfter = if (recheckRecent) System.currentTimeMillis() - REFUND_WINDOW_MS else Long.MAX_VALUE
+        val fresh = mutableListOf<SaleDto>()
+        var pageKey: String? = null
+        var pages = 0
+        do {
+            val page = salesPage(currentToken, pageKey)
+            fresh += page.sales.orEmpty()
+            pageKey = page.nextPageKey
+            pages++
+            val isCaughtUp = SavedSales.overlaps(saved, fresh) && (fresh.last().createdMillis ?: 0L) < recheckAfter
+        } while (pageKey != null && !saved?.sales.isNullOrEmpty() && !isCaughtUp && pages < MAX_REFRESH_PAGES)
+        updateSales(currentToken) { SavedSales.refresh(it, fresh, pageKey) }
+        salesRefreshedAt = System.currentTimeMillis()
+    }
+
+    suspend fun loadOlderSales() {
+        val currentToken = token.value
+        val pageKey = _sales.value?.nextPageKey ?: return
+        val page = salesPage(currentToken, pageKey)
+        updateSales(currentToken) { if (it?.nextPageKey == pageKey) SavedSales.append(it, page) else it }
+    }
+
+    private suspend fun salesPage(
+        currentToken: String,
+        pageKey: String?,
+    ): SalesResponse {
+        val page = request { api.sales(bearer(currentToken), after = null, pageKey) }
+        if (page.sales == null) throw GumroadException(context.getString(R.string.gumroad_error_generic))
+        return page
+    }
+
+    private suspend fun updateSales(
+        currentToken: String,
+        change: (SalesResponse?) -> SalesResponse?,
+    ) = cacheLock.withLock {
+        // Disconnected while loading
+        if (token.value != currentToken) return@withLock
+        withContext(Dispatchers.IO) {
+            val updated = change(_sales.value)
+            if (updated == null || updated == _sales.value) return@withContext
+            _sales.value = updated
+            cache.write(GumroadCache.SALES, updated)
+        }
+    }
+
+    private suspend fun updateProducts(
+        currentToken: String,
+        change: (List<ProductDto>?) -> List<ProductDto>?,
+    ) = cacheLock.withLock {
+        if (token.value != currentToken) return@withLock
+        withContext(Dispatchers.IO) {
+            val updated = change(_products.value)
+            if (updated == null || updated == _products.value) return@withContext
+            _products.value = updated
+            cache.write(GumroadCache.PRODUCTS, ProductsResponse(updated))
+        }
+    }
 
     fun restartSaleChecks() {
         account.edit {
@@ -159,13 +256,19 @@ class GumroadRepository private constructor(private val context: Context) {
             return emptyList()
         }
         val after = Instant.ofEpochMilli(since).atOffset(ZoneOffset.UTC).toLocalDate().minusDays(1).toString()
+        val currentToken = token.value
         val sales = mutableListOf<SaleDto>()
         var pageKey: String? = null
         do {
-            val page = request { api.sales(bearer(token.value), after, pageKey) }
+            val page = request { api.sales(bearer(currentToken), after, pageKey) }
             sales += page.sales.orEmpty()
             pageKey = page.nextPageKey
         } while (pageKey != null)
+
+        loadSaved()
+        updateSales(currentToken) { saved ->
+            if (saved != null && SavedSales.overlaps(saved, sales)) SavedSales.prepend(saved, sales) else saved
+        }
 
         val seen = account.getString(KEY_SEEN_SALES, null)?.split(',').orEmpty()
         val newest = sales.mapNotNull { it.createdMillis }.maxOrNull() ?: since
@@ -177,19 +280,36 @@ class GumroadRepository private constructor(private val context: Context) {
         return SaleFilter.newSales(sales, since, seen.toSet())
     }
 
-    suspend fun products(): List<ProductDto> = request { api.products(bearer(token.value)).products.orEmpty() }
+    suspend fun refreshProducts() {
+        loadSaved()
+        val currentToken = token.value
+        val products =
+            request { api.products(bearer(currentToken)).products }
+                ?: throw GumroadException(context.getString(R.string.gumroad_error_generic))
+        updateProducts(currentToken) { products }
+        productsRefreshedAt = System.currentTimeMillis()
+    }
 
     suspend fun setProductPublished(
         id: String,
         published: Boolean,
-    ): ProductDto? =
-        request {
-            if (published) api.enableProduct(bearer(token.value), id) else api.disableProduct(bearer(token.value), id)
-        }.also { requireSuccess(it.success, it.message) }.product
+    ) {
+        val currentToken = token.value
+        val response =
+            request {
+                if (published) api.enableProduct(bearer(currentToken), id) else api.disableProduct(bearer(currentToken), id)
+            }
+        requireSuccess(response.success, response.message)
+        updateProducts(currentToken) { products ->
+            products?.map { if (it.id == id) response.product ?: it.copy(published = published) else it }
+        }
+    }
 
     suspend fun deleteProduct(id: String) {
-        val response = request { api.deleteProduct(bearer(token.value), id) }
+        val currentToken = token.value
+        val response = request { api.deleteProduct(bearer(currentToken), id) }
         requireSuccess(response.success, response.message)
+        updateProducts(currentToken) { products -> products?.filterNot { it.id == id } }
     }
 
     // Gumroad reports some failures with a 200
@@ -307,6 +427,9 @@ class GumroadRepository private constructor(private val context: Context) {
         private const val SALES_OVERLAP_MS = 60 * 60 * 1000L
         private const val MAX_SEEN_SALES = 500
         const val SYNC_INTERVAL_MS = 60 * 60 * 1000L
+        private const val CACHE_FRESH_MS = 5 * 60 * 1000L
+        private const val REFUND_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
+        private const val MAX_REFRESH_PAGES = 10
 
         // Payouts can still fail or be returned weeks after they were sent
         private const val RECENT_WINDOW_MS = 60L * 24 * 60 * 60 * 1000

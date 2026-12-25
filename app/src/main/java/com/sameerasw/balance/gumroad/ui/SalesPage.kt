@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +43,13 @@ fun SalesPage(
     var shownSale by remember { mutableStateOf<SaleDto?>(null) }
 
     LaunchedEffect(isActive) {
-        if (isActive && viewModel.sales.items == null) viewModel.loadSales()
+        if (isActive) viewModel.refreshSales()
+    }
+    val newestId = items.firstOrNull()?.id
+    DisposableEffect(newestId, sales.refreshError) {
+        // Rows are keyed, so without this new ones land above the top edge, out of sight
+        if (listState.firstVisibleItemIndex == 0) listState.requestScrollToItem(0)
+        onDispose {}
     }
     LaunchedEffect(listState) {
         snapshotFlow {
@@ -52,19 +59,19 @@ fun SalesPage(
             if (lastVisible >= count - LOAD_AHEAD) count else 0
         }.distinctUntilChanged()
             .filter { it > 0 }
-            .collect { if (viewModel.sales.nextPageKey != null) viewModel.loadSales() }
+            .collect { viewModel.loadOlderSales() }
     }
 
     GumroadRefreshBox(
-        isRefreshing = sales.isLoading && items.isNotEmpty() && !listState.canScrollBackward,
-        onRefresh = { viewModel.loadSales(refresh = true) },
+        isRefreshing = sales.isRefreshing && items.isNotEmpty(),
+        onRefresh = { viewModel.refreshSales(force = true, recheckRecent = true) },
     ) {
         if (items.isEmpty()) {
             GumroadPlaceholder(
-                isLoading = sales.isLoading || (sales.items == null && sales.error == null),
-                error = sales.error,
+                isLoading = sales.isRefreshing || (sales.items == null && sales.refreshError == null),
+                error = sales.refreshError,
                 emptyText = stringResource(R.string.gumroad_no_sales),
-                onRetry = { viewModel.loadSales(refresh = true) },
+                onRetry = { viewModel.refreshSales(force = true, recheckRecent = true) },
             )
             return@GumroadRefreshBox
         }
@@ -74,19 +81,30 @@ fun SalesPage(
             contentPadding = gumroadContentPadding(),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
+            if (sales.refreshError != null) {
+                item(key = "refresh_error") {
+                    Text(
+                        text = sales.refreshError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                    )
+                }
+            }
             itemsIndexed(items, key = { _, sale -> sale.id }) { index, sale ->
                 SaleRow(
                     sale = sale,
                     onClick = { shownSale = sale },
                     index = index,
                     count = items.size,
+                    modifier = Modifier.animateItem(),
                 )
             }
-            if (sales.error != null) {
+            if (sales.moreError != null) {
                 item(key = "error") {
-                    GumroadError(message = sales.error, onRetry = { viewModel.loadSales() })
+                    GumroadError(message = sales.moreError, onRetry = viewModel::loadOlderSales)
                 }
-            } else if (sales.nextPageKey != null) {
+            } else if (sales.hasMore) {
                 item(key = "loading") { LoadingRow() }
             }
         }
@@ -101,8 +119,9 @@ private fun SaleRow(
     onClick: () -> Unit,
     index: Int,
     count: Int,
+    modifier: Modifier = Modifier,
 ) {
-    SegmentRow(shape = segmentShape(index, count), onClick = onClick, modifier = Modifier.padding(horizontal = 16.dp)) {
+    SegmentRow(shape = segmentShape(index, count), onClick = onClick, modifier = modifier.padding(horizontal = 16.dp)) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = sale.productName.orEmpty(),

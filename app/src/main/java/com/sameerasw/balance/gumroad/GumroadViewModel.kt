@@ -18,11 +18,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 data class RemoteList<T>(
-    // Null until the first page has loaded
+    // Null until something has been loaded, now or on an earlier run
     val items: List<T>? = null,
-    val nextPageKey: String? = null,
-    val isLoading: Boolean = false,
-    val error: String? = null,
+    val hasMore: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val refreshError: String? = null,
+    val moreError: String? = null,
 )
 
 class GumroadViewModel(application: Application) : AndroidViewModel(application) {
@@ -66,6 +68,13 @@ class GumroadViewModel(application: Application) : AndroidViewModel(application)
                     syncError = null
                 }
             }
+        }
+        viewModelScope.launch { repository.loadSaved() }
+        viewModelScope.launch {
+            repository.sales.collect { sales = sales.copy(items = it?.sales, hasMore = it?.nextPageKey != null) }
+        }
+        viewModelScope.launch {
+            repository.products.collect { products = products.copy(items = it) }
         }
         viewModelScope.launch {
             transactionRepository.observeTransactions().collect { repository.linkMatches() }
@@ -116,35 +125,34 @@ class GumroadViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun loadSales(refresh: Boolean = false) {
-        val current = sales
-        if (current.isLoading || !repository.isConnected) return
-        if (!refresh && current.items != null && current.nextPageKey == null) return
-        val pageKey = if (refresh) null else current.nextPageKey
-        sales = current.copy(isLoading = true, error = null)
+    // Unless forced, only when the saved sales are a few minutes old
+    fun refreshSales(
+        force: Boolean = false,
+        recheckRecent: Boolean = false,
+    ) {
+        if (sales.isRefreshing || !repository.isConnected || (!force && !repository.isSalesRefreshDue)) return
+        sales = sales.copy(isRefreshing = true, refreshError = null)
         viewModelScope.launch {
-            sales =
-                try {
-                    val page = repository.sales(pageKey)
-                    val earlier = if (pageKey == null) emptyList() else current.items.orEmpty()
-                    RemoteList(items = (earlier + page.sales.orEmpty()).distinctBy { it.id }, nextPageKey = page.nextPageKey)
-                } catch (e: GumroadException) {
-                    current.copy(isLoading = false, error = e.message)
-                }
+            val error = errorOf { repository.refreshSales(recheckRecent) }
+            sales = sales.copy(isRefreshing = false, refreshError = error)
         }
     }
 
-    fun loadProducts(refresh: Boolean = false) {
-        val current = products
-        if (current.isLoading || !repository.isConnected || (!refresh && current.items != null)) return
-        products = current.copy(isLoading = true, error = null)
+    fun loadOlderSales() {
+        if (sales.isLoadingMore || !sales.hasMore) return
+        sales = sales.copy(isLoadingMore = true, moreError = null)
         viewModelScope.launch {
-            products =
-                try {
-                    RemoteList(items = repository.products())
-                } catch (e: GumroadException) {
-                    current.copy(isLoading = false, error = e.message)
-                }
+            val error = errorOf { repository.loadOlderSales() }
+            sales = sales.copy(isLoadingMore = false, moreError = error)
+        }
+    }
+
+    fun refreshProducts(force: Boolean = false) {
+        if (products.isRefreshing || !repository.isConnected || (!force && !repository.isProductsRefreshDue)) return
+        products = products.copy(isRefreshing = true, refreshError = null)
+        viewModelScope.launch {
+            val error = errorOf { repository.refreshProducts() }
+            products = products.copy(isRefreshing = false, refreshError = error)
         }
     }
 
@@ -153,29 +161,23 @@ class GumroadViewModel(application: Application) : AndroidViewModel(application)
         published: Boolean,
         onError: (String?) -> Unit,
     ) {
-        viewModelScope.launch {
-            try {
-                val updated = repository.setProductPublished(product.id, published) ?: product.copy(published = published)
-                products = products.copy(items = products.items?.map { if (it.id == updated.id) updated else it })
-            } catch (e: GumroadException) {
-                onError(e.message)
-            }
-        }
+        viewModelScope.launch { errorOf { repository.setProductPublished(product.id, published) }?.let(onError) }
     }
 
     fun deleteProduct(
         id: String,
         onError: (String?) -> Unit,
     ) {
-        viewModelScope.launch {
-            try {
-                repository.deleteProduct(id)
-                products = products.copy(items = products.items?.filterNot { it.id == id })
-            } catch (e: GumroadException) {
-                onError(e.message)
-            }
-        }
+        viewModelScope.launch { errorOf { repository.deleteProduct(id) }?.let(onError) }
     }
+
+    private suspend fun errorOf(block: suspend () -> Unit): String? =
+        try {
+            block()
+            null
+        } catch (e: GumroadException) {
+            e.message
+        }
 
     fun link(
         payout: GumroadPayout,

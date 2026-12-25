@@ -251,7 +251,7 @@ class MainActivity : AppCompatActivity() {
                     pagerState.scrollToPage(SALES_PAGE)
                     notificationOpenSales.value = false
                     sheetTarget = null
-                    gumroadViewModel.loadSales(refresh = true)
+                    gumroadViewModel.refreshSales(force = true)
                 }
             }
             LaunchedEffect(isSheetMorphing, sheetTarget) {
