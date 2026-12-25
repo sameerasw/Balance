@@ -69,9 +69,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,14 +85,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -102,6 +107,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -117,6 +123,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.sameerasw.balance.R
 import com.sameerasw.balance.domain.model.Category
 import com.sameerasw.balance.domain.model.CategoryGroup
@@ -298,11 +305,60 @@ fun HomeScreen(
             .collect { if (listState.isScrollInProgress) HapticUtil.performScrollTickHaptic(view) }
     }
     val scope = rememberCoroutineScope()
+    val headerMode =
+        when {
+            searchQuery != null -> HeaderMode.SEARCH
+            isSubscriptionsView -> HeaderMode.SUBSCRIPTIONS
+            else -> HeaderMode.BALANCE
+        }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LifecycleResumeEffect(Unit) {
+        now = System.currentTimeMillis()
+        onPauseOrDispose {}
+    }
+    // Entries further ahead than the next upcoming one. They start out hidden below the balance, which stays
+    // pinned while scrolling through them and only moves with the list once past the next upcoming entry.
+    val laterCount =
+        remember(entries, now, headerMode) {
+            if (headerMode == HeaderMode.BALANCE) entries.lastIndex - lastEntryShownAtRest(entries, now) else 0
+        }
+    val nowIndex = laterCount + 1
+    val density = LocalDensity.current
+    val headerHeightPx = { with(density) { (headerState.height + BLOCK_GAP).roundToPx() } }
+    val headerShift = {
+        val nowItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == nowIndex }
+        when {
+            nowItem != null -> (headerHeightPx() - nowItem.offset).coerceAtLeast(0)
+            listState.firstVisibleItemIndex > nowIndex -> listState.layoutInfo.viewportSize.height
+            else -> 0
+        }
+    }
+    val isAtRest by rememberUpdatedState {
+        if (laterCount == 0) {
+            !listState.canScrollBackward
+        } else {
+            val nowItem = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == nowIndex }
+            nowItem != null && abs(nowItem.offset - headerHeightPx()) <= with(density) { REST_TOLERANCE.roundToPx() }
+        }
+    }
+    // Until scrolled away, the list stays at now as entries load and change.
+    var followsNow by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .drop(1)
+            .collect { isScrolling -> if (!isScrolling) followsNow = isAtRest() }
+    }
+    DisposableEffect(entries, laterCount, headerMode) {
+        if (followsNow && !listState.isScrollInProgress) {
+            if (laterCount > 0) listState.requestScrollToItem(nowIndex, -headerHeightPx()) else listState.requestScrollToItem(0)
+        }
+        onDispose {}
+    }
     LaunchedEffect(pendingJumpDate, entries) {
         val target = pendingJumpDate ?: return@LaunchedEffect
         pendingJumpDate = null
         val index = indexOfClosestDay(entries, target)
-        if (index != null) listState.animateScrollToItem(index)
+        if (index != null) listState.animateScrollToItem(index, if (index < nowIndex) -headerHeightPx() else 0)
     }
     // The tapped chip's day while the jump-to-date picker is open; the chip morphs into the picker.
     var jumpFrom by remember { mutableStateOf<LocalDate?>(null) }
@@ -328,164 +384,202 @@ fun HomeScreen(
             navigationBarHeight + PagerToolbarBottomMargin + PagerToolbarHeight - HEADER_BOTTOM_OVERLAP
         }
 
+    val coveredFrom by rememberUpdatedState { height: Int ->
+        if (laterCount == 0) height else height - with(density) { bottomInset.roundToPx() } - headerHeightPx() + headerShift()
+    }
+
     // Laid out like a chat: oldest at the top, newest just above the balance header at the bottom.
     // A reverse-layout LazyColumn rather than a reverse-scrolling Column: shared elements read the
     // lookahead position, which reverse verticalScroll reported wrongly, so the sheet closed into the
     // wrong spot before snapping onto the bubble.
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            state = listState,
-            modifier =
-                modifier
-                    .fillMaxSize()
-                    .nestedScroll(headerState.nestedScrollConnection),
-            reverseLayout = true,
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset),
-        ) {
-            // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
-            item(key = "header", contentType = "header") {
-                val headerMode =
-                    when {
-                        searchQuery != null -> HeaderMode.SEARCH
-                        isSubscriptionsView -> HeaderMode.SUBSCRIPTIONS
-                        else -> HeaderMode.BALANCE
+        Box(modifier = modifier.fillMaxSize()) {
+            LazyColumn(
+                state = listState,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            // Entries hidden behind the balance can't be tapped, but dragging there still scrolls.
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                if (down.position.y > coveredFrom(size.height)) down.consume()
+                            }
+                        }.nestedScroll(headerState.nestedScrollConnection),
+                reverseLayout = true,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = topInset, bottom = bottomInset),
+            ) {
+                // Reverse layout puts the first item at the bottom, so entries go in bottom-up.
+                item(key = "header", contentType = "header") {
+                    AnimatedContent(
+                        targetState = headerMode,
+                        transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.92f)) },
+                        label = "header_mode",
+                    ) { mode ->
+                    if (mode == HeaderMode.SEARCH) {
+                        val resultCount = entries.sumOf { entry -> if (entry is ChatEntry.Bubble) 1 else 0 }
+                        // The search bar itself is pinned below the list; the list's end just shows the count.
+                        Text(
+                            text = pluralStringResource(R.plurals.search_results, resultCount, resultCount),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = BLOCK_GAP),
+                        )
+                    } else if (mode == HeaderMode.SUBSCRIPTIONS) {
+                        PullTitleHeader(
+                            state = headerState,
+                            caption = stringResource(R.string.menu_view_subscriptions),
+                            modifier = Modifier.padding(top = BLOCK_GAP),
+                        ) {
+                            FrequencyPicker(selected = subscriptionFrequency, onSelect = onSubscriptionFrequencyChange)
+                        }
+                    } else {
+                        // The balance itself is drawn over the list, so it can stay pinned.
+                        Spacer(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(headerState.height + BLOCK_GAP),
+                        )
                     }
-                AnimatedContent(
-                    targetState = headerMode,
-                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.92f)) togetherWith (fadeOut() + scaleOut(targetScale = 0.92f)) },
-                    label = "header_mode",
-                ) { mode ->
-                if (mode == HeaderMode.SEARCH) {
-                    val resultCount = entries.sumOf { entry -> if (entry is ChatEntry.Bubble) 1 else 0 }
-                    // The search bar itself is pinned below the list; the list's end just shows the count.
-                    Text(
-                        text = pluralStringResource(R.plurals.search_results, resultCount, resultCount),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
+                    }
+                }
+                // Content types let the list recycle a bubble for a bubble, a chip for a chip, as it scrolls.
+                items(entries.asReversed(), key = { it.key }, contentType = { it::class }) { entry ->
+                    // Switching between all transactions and subscriptions fades entries in and out and
+                    // slides the ones in both views to their new places.
+                    Box(
                         modifier =
                             Modifier
-                                .fillMaxWidth()
-                                .padding(top = BLOCK_GAP),
-                    )
-                } else if (mode == HeaderMode.SUBSCRIPTIONS) {
-                    PullTitleHeader(
-                        state = headerState,
-                        caption = stringResource(R.string.menu_view_subscriptions),
-                        modifier = Modifier.padding(top = BLOCK_GAP),
+                                .animateItem(
+                                    fadeInSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                                    placementSpec =
+                                        spring(
+                                            dampingRatio = Spring.DampingRatioLowBouncy,
+                                            stiffness = Spring.StiffnessMediumLow,
+                                            visibilityThreshold = IntOffset.VisibilityThreshold,
+                                        ),
+                                    fadeOutSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
+                                ).padding(top = entry.topGap),
                     ) {
-                        FrequencyPicker(selected = subscriptionFrequency, onSelect = onSubscriptionFrequencyChange)
+                        when (entry) {
+                            is ChatEntry.Empty ->
+                                RoundedCardContainer {
+                                    IconToggleItem(
+                                        iconRes = entry.iconRes,
+                                        title = stringResource(entry.titleRes),
+                                        description = stringResource(entry.descRes),
+                                        showToggle = false,
+                                    )
+                                }
+
+                            is ChatEntry.Day ->
+                                DateChip(
+                                    timestamp = entry.timestamp,
+                                    day = entry.date,
+                                    jumpTransition = jumpTransition,
+                                    onClick = {
+                                        HapticUtil.performUIHaptic(view)
+                                        jumpFrom = entry.date
+                                    },
+                                )
+
+                            is ChatEntry.MonthStart ->
+                                PeriodStartDivider(
+                                    label = formatMonth(entry.month),
+                                    onClick = if (entry.collapsible) ({ toggleMonth(entry.month) }) else null,
+                                )
+
+                            is ChatEntry.PeriodStart -> PeriodStartDivider(periodLabel(entry.start, entry.frequency))
+
+                            is ChatEntry.PeriodTotals -> MonthTotals(monthInCents = entry.inCents, monthOutCents = entry.outCents)
+
+                            is ChatEntry.Suggestion ->
+                                SuggestedBubble(
+                                    rule = entry.rule,
+                                    category = entry.rule.categoryId?.let { categoriesById[it] },
+                                    showTime = showTime,
+                                    sheetTransition = sheetTransition,
+                                    onClick = { onSuggestionClick(entry.rule) },
+                                )
+
+                            is ChatEntry.Payout ->
+                                PayoutBubble(
+                                    payout = entry.payout,
+                                    category = payoutCategory,
+                                    sheetTransition = sheetTransition,
+                                    onClick = { onPayoutClick(entry.payout) },
+                                )
+
+                            is ChatEntry.Bubble ->
+                                TransactionBubble(
+                                    transaction = entry.transaction,
+                                    category = entry.transaction.categoryId?.let { categoriesById[it] },
+                                    showTime = showTime,
+                                    isScheduled = entry.transaction.occurrenceKey() in scheduledOccurrences,
+                                    sheetTransition = sheetTransition,
+                                    onClick = { onTransactionClick(entry.transaction) },
+                                    onLongClick = { onTransactionLongClick(entry.transaction) },
+                                    onAvatarClick = { onAvatarClick(entry.transaction) },
+                                )
+
+                            is ChatEntry.Totals ->
+                                MonthTotals(
+                                    monthInCents = entry.summary.inCents,
+                                    monthOutCents = entry.summary.outCents,
+                                    showDivider = entry.showDivider,
+                                    onClick = if (entry.collapsible) ({ toggleMonth(entry.summary.month) }) else null,
+                                )
+
+                            is ChatEntry.EndBalance ->
+                                MonthEndBalance(
+                                    summary = entry.summary,
+                                    onClick = if (entry.collapsible) ({ toggleMonth(entry.summary.month) }) else null,
+                                )
+                        }
                     }
-                } else {
-                    PullTitleHeader(
-                        title = FormatUtil.formatAmount(balanceCents),
-                        caption = stringResource(R.string.home_header_caption),
-                        state = headerState,
-                        modifier = Modifier.padding(top = BLOCK_GAP),
-                    )
-                }
                 }
             }
-            // Content types let the list recycle a bubble for a bubble, a chip for a chip, as it scrolls.
-            items(entries.asReversed(), key = { it.key }, contentType = { it::class }) { entry ->
-                // Switching between all transactions and subscriptions fades entries in and out and
-                // slides the ones in both views to their new places.
-                Box(
+
+            val backgroundColor = MaterialTheme.colorScheme.surfaceContainer
+            AnimatedVisibility(
+                visible = headerMode == HeaderMode.BALANCE,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .graphicsLayer { translationY = headerShift().toFloat() },
+            ) {
+                PullTitleHeader(
+                    title = FormatUtil.formatAmount(balanceCents),
+                    caption = stringResource(R.string.home_header_caption),
+                    state = headerState,
                     modifier =
                         Modifier
-                            .animateItem(
-                                fadeInSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-                                placementSpec =
-                                    spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessMediumLow,
-                                        visibilityThreshold = IntOffset.VisibilityThreshold,
-                                    ),
-                                fadeOutSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
-                            ).padding(top = entry.topGap),
-                ) {
-                    when (entry) {
-                        is ChatEntry.Empty ->
-                            RoundedCardContainer {
-                                IconToggleItem(
-                                    iconRes = entry.iconRes,
-                                    title = stringResource(entry.titleRes),
-                                    description = stringResource(entry.descRes),
-                                    showToggle = false,
-                                )
-                            }
-
-                        is ChatEntry.Day ->
-                            DateChip(
-                                timestamp = entry.timestamp,
-                                day = entry.date,
-                                jumpTransition = jumpTransition,
-                                onClick = {
-                                    HapticUtil.performUIHaptic(view)
-                                    jumpFrom = entry.date
-                                },
-                            )
-
-                        is ChatEntry.MonthStart ->
-                            PeriodStartDivider(
-                                label = formatMonth(entry.month),
-                                onClick = if (entry.collapsible) ({ toggleMonth(entry.month) }) else null,
-                            )
-
-                        is ChatEntry.PeriodStart -> PeriodStartDivider(periodLabel(entry.start, entry.frequency))
-
-                        is ChatEntry.PeriodTotals -> MonthTotals(monthInCents = entry.inCents, monthOutCents = entry.outCents)
-
-                        is ChatEntry.Suggestion ->
-                            SuggestedBubble(
-                                rule = entry.rule,
-                                category = entry.rule.categoryId?.let { categoriesById[it] },
-                                showTime = showTime,
-                                sheetTransition = sheetTransition,
-                                onClick = { onSuggestionClick(entry.rule) },
-                            )
-
-                        is ChatEntry.Payout ->
-                            PayoutBubble(
-                                payout = entry.payout,
-                                category = payoutCategory,
-                                sheetTransition = sheetTransition,
-                                onClick = { onPayoutClick(entry.payout) },
-                            )
-
-                        is ChatEntry.Bubble ->
-                            TransactionBubble(
-                                transaction = entry.transaction,
-                                category = entry.transaction.categoryId?.let { categoriesById[it] },
-                                showTime = showTime,
-                                isScheduled = entry.transaction.occurrenceKey() in scheduledOccurrences,
-                                sheetTransition = sheetTransition,
-                                onClick = { onTransactionClick(entry.transaction) },
-                                onLongClick = { onTransactionLongClick(entry.transaction) },
-                                onAvatarClick = { onAvatarClick(entry.transaction) },
-                            )
-
-                        is ChatEntry.Totals ->
-                            MonthTotals(
-                                monthInCents = entry.summary.inCents,
-                                monthOutCents = entry.summary.outCents,
-                                showDivider = entry.showDivider,
-                                onClick = if (entry.collapsible) ({ toggleMonth(entry.summary.month) }) else null,
-                            )
-
-                        is ChatEntry.EndBalance ->
-                            MonthEndBalance(
-                                summary = entry.summary,
-                                onClick = if (entry.collapsible) ({ toggleMonth(entry.summary.month) }) else null,
-                            )
-                    }
-                }
+                            .drawBehind {
+                                if (laterCount > 0) {
+                                    drawRect(
+                                        Brush.verticalGradient(
+                                            colors = listOf(backgroundColor.copy(alpha = 0f), backgroundColor),
+                                            endY = HEADER_FADE.toPx(),
+                                        ),
+                                    )
+                                }
+                            }.padding(start = 16.dp, end = 16.dp, top = BLOCK_GAP, bottom = bottomInset),
+                )
             }
         }
 
         EdgeScroller(
             entries = entries,
             listState = listState,
+            coveredHeight = { if (laterCount == 0) 0 else (headerHeightPx() - headerShift()).coerceAtLeast(0) },
+            onSlideEnd = { followsNow = isAtRest() },
             modifier =
                 Modifier
                     .align(Alignment.CenterEnd)
@@ -554,9 +648,14 @@ fun HomeScreen(
 private fun EdgeScroller(
     entries: List<ChatEntry>,
     listState: LazyListState,
+    // How much of the list's end is hidden behind the pinned balance
+    coveredHeight: () -> Int,
+    onSlideEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val currentCoveredHeight by rememberUpdatedState(coveredHeight)
+    val currentOnSlideEnd by rememberUpdatedState(onSlideEnd)
     // The timestamp of the day each entry falls in: the nearest date chip at or above it.
     val dayAt =
         remember(entries) {
@@ -587,7 +686,11 @@ private fun EdgeScroller(
     // The day at the bottom of the screen, where the chat moves to as you slide. Entry i sits at lazy
     // index size - i, below the header at index 0.
     fun updateShownDay() {
-        val entryIndex = (entries.size - listState.firstVisibleItemIndex).coerceIn(0, entries.lastIndex)
+        val covered = currentCoveredHeight()
+        val bottomIndex =
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size > covered }?.index
+                ?: listState.firstVisibleItemIndex
+        val entryIndex = (entries.size - bottomIndex).coerceIn(0, entries.lastIndex)
         val day = dayAt.getOrNull(entryIndex)
         if (day != null && day != shownDay) {
             shownDay = day
@@ -624,10 +727,12 @@ private fun EdgeScroller(
                         onDragEnd = {
                             dragY = null
                             shownDay = null
+                            currentOnSlideEnd()
                         },
                         onDragCancel = {
                             dragY = null
                             shownDay = null
+                            currentOnSlideEnd()
                         },
                     )
                 },
@@ -687,6 +792,26 @@ private fun indexOfClosestDay(
             .minByOrNull { abs(ChronoUnit.DAYS.between(target, (it.value as ChatEntry.Day).date)) }
             ?: return null
     return entries.size - closest.index
+}
+
+// The last entry above the balance when the list is at now: the next upcoming one, with its month's totals
+// if they follow right after it.
+private fun lastEntryShownAtRest(
+    entries: List<ChatEntry>,
+    now: Long,
+): Int {
+    val upcoming =
+        entries.indices.filter { index ->
+            when (val entry = entries[index]) {
+                is ChatEntry.Bubble -> entry.transaction.timestamp > now
+                is ChatEntry.Suggestion -> entry.rule.nextDueAt > now
+                is ChatEntry.Payout -> entry.payout.createdAt > now
+                else -> false
+            }
+        }
+    if (upcoming.size < 2) return entries.lastIndex
+    val next = upcoming.first()
+    return if (entries.getOrNull(next + 1) is ChatEntry.Totals) next + 1 else next
 }
 
 // One row of the chat list. topGap is the space above it, reproducing the old column spacing:
@@ -1954,4 +2079,9 @@ private val BLOCK_GAP = 16.dp
 
 // How far the collapsed header may sit over the FAB: its text leaves about this much empty space below.
 private val HEADER_BOTTOM_OVERLAP = 40.dp
+
+// How quickly entries fade out as they pass behind the pinned balance.
+private val HEADER_FADE = 40.dp
+
+private val REST_TOLERANCE = 4.dp
 private val BUBBLE_OPPOSITE_INSET = 16.dp
