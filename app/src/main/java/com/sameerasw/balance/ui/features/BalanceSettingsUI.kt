@@ -7,8 +7,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,17 +46,17 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.sameerasw.balance.R
 import com.sameerasw.balance.data.backup.BackupManager
 import com.sameerasw.balance.data.repository.SettingsRepository
-import com.sameerasw.balance.domain.model.Category
-import com.sameerasw.balance.domain.model.TransactionType
+import com.sameerasw.balance.gumroad.ui.segmentShape
 import com.sameerasw.balance.reminders.DailyReminder
 import com.sameerasw.balance.sms.SmsBank
 import com.sameerasw.balance.sms.SmsMonitorService
+import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.TimePickerCard
+import com.sameerasw.balance.ui.core.cards.FeatureCard
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
 import com.sameerasw.balance.ui.core.sheets.PermissionItem
 import com.sameerasw.balance.ui.core.sheets.PermissionsBottomSheet
-import com.sameerasw.balance.ui.sheets.CategorySheet
 import com.sameerasw.balance.utils.FormatUtil
 import com.sameerasw.balance.utils.HapticUtil
 import com.sameerasw.balance.viewmodels.MainViewModel
@@ -78,10 +75,6 @@ fun BalanceSettings(
     val context = LocalContext.current
     val isDeveloperModeEnabled by viewModel.isDeveloperModeEnabled
     val isShowTimeEnabled by viewModel.isShowTimeEnabled
-    val categories by viewModel.categories
-    val allRecurringRules by viewModel.recurringRules
-    val recurringRules = allRecurringRules.filterNot { it.isStopped }
-    var categorySheet by remember { mutableStateOf<CategorySheetTarget?>(null) }
     val scope = rememberCoroutineScope()
     val settings = remember { SettingsRepository(context) }
     var isReminderEnabled by remember { mutableStateOf(settings.isReminderEnabled()) }
@@ -129,154 +122,142 @@ fun BalanceSettings(
             if (uri != null) pendingRestore = uri
         }
 
-    // Wait for the type lists so the screen doesn't lay out without them and then jump down.
-    val areCategoriesLoaded by viewModel.areCategoriesLoaded
-    AnimatedVisibility(visible = areCategoriesLoaded, enter = fadeIn()) {
-        SettingsPage(title = stringResource(R.string.app_name), modifier = modifier) {
-            TransactionType.entries.forEach { type ->
-                SectionLabel(stringResource(type.sectionTitleRes()))
-                CategoryList(
-                    categories = categories.filter { it.type == type },
-                    onCategoryClick = { categorySheet = CategorySheetTarget(it, it.type) },
-                    onAddClick = { categorySheet = CategorySheetTarget(null, type) },
-                    onReorder = viewModel::reorderCategories,
+    SettingsPage(title = stringResource(R.string.app_name), modifier = modifier) {
+        RoundedCardContainer {
+            SettingsDetail.entries.forEachIndexed { index, detail ->
+                FeatureCard(
+                    title = stringResource(detail.titleRes),
+                    iconRes = detail.iconRes,
+                    shape = segmentShape(index, SettingsDetail.entries.size),
+                    onClick = { context.startActivity(SettingsActivity.detailIntent(context, detail)) },
                 )
             }
+        }
 
-            if (recurringRules.isNotEmpty()) {
-                SectionLabel(stringResource(R.string.settings_section_repeating))
-                RecurringList(
-                    rules = recurringRules,
-                    categories = categories,
-                    onStop = viewModel::stopRecurringRule,
+        SectionLabel(stringResource(R.string.settings_section_general))
+
+        RoundedCardContainer {
+            val reminderTime =
+                FormatUtil.formatTime(
+                    context,
+                    LocalDate.now().atTime(reminderMinutes / 60, reminderMinutes % 60)
+                        .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                )
+            IconToggleItem(
+                iconRes = R.drawable.rounded_notifications_24,
+                title = stringResource(R.string.setting_reminder_title),
+                description = reminderTime,
+                isChecked = isReminderEnabled,
+                onCheckedChange = { enabled ->
+                    val granted =
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                            PackageManager.PERMISSION_GRANTED
+                    if (enabled && !granted) {
+                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        setReminderEnabled(enabled)
+                    }
+                },
+                // Tapping the row (not the switch) picks the time.
+                onClick = { showReminderTime = true },
+            )
+            IconToggleItem(
+                iconRes = R.drawable.rounded_schedule_24,
+                title = stringResource(R.string.setting_show_time_title),
+                isChecked = isShowTimeEnabled,
+                onCheckedChange = { viewModel.setShowTimeEnabled(context, it) },
+            )
+        }
+
+        SectionLabel(stringResource(R.string.sms_monitor_title))
+
+        RoundedCardContainer {
+            IconToggleItem(
+                iconRes = R.drawable.rounded_sms_24,
+                title = stringResource(R.string.sms_monitor_title),
+                isChecked = isSmsMonitorEnabled && hasNotificationAccess,
+                onCheckedChange = { enabled ->
+                    if (enabled && !hasNotificationAccess) {
+                        showSmsPermissionSheet = true
+                    } else {
+                        settings.setSmsMonitorEnabled(enabled)
+                        isSmsMonitorEnabled = enabled
+                    }
+                },
+            )
+            if (isSmsMonitorEnabled && hasNotificationAccess) {
+                SmsBankListCard(
+                    enabledBanks = enabledSmsBanks,
+                    onToggle = { bank, enabled ->
+                        settings.setSmsBankEnabled(bank.id, enabled)
+                        enabledSmsBanks = settings.enabledSmsBanks()
+                    },
                 )
             }
+        }
 
-            SectionLabel(stringResource(R.string.settings_section_general))
+        SectionLabel(stringResource(R.string.settings_section_backup))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(SplitButtonDefaults.Spacing),
+        ) {
+            SplitButtonDefaults.LeadingButton(
+                onClick = {
+                    val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+                    exportLauncher.launch("balance-backup-$date.json")
+                },
+                shapes = SplitButtonDefaults.leadingButtonShapesFor(BACKUP_BUTTON_HEIGHT),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(BACKUP_BUTTON_HEIGHT),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_save_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.backup_export_title))
+            }
+            SplitButtonDefaults.TrailingButton(
+                onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                shapes = SplitButtonDefaults.trailingButtonShapesFor(BACKUP_BUTTON_HEIGHT),
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .height(BACKUP_BUTTON_HEIGHT),
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.rounded_download_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(stringResource(R.string.backup_import_title))
+            }
+        }
+
+        if (isDeveloperModeEnabled) {
+            SectionLabel(stringResource(R.string.settings_section_developer_options))
 
             RoundedCardContainer {
-                val reminderTime =
-                    FormatUtil.formatTime(
-                        context,
-                        LocalDate.now().atTime(reminderMinutes / 60, reminderMinutes % 60)
-                            .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                    )
                 IconToggleItem(
                     iconRes = R.drawable.rounded_notifications_24,
-                    title = stringResource(R.string.setting_reminder_title),
-                    description = reminderTime,
-                    isChecked = isReminderEnabled,
-                    onCheckedChange = { enabled ->
+                    title = stringResource(R.string.developer_test_notification),
+                    showToggle = false,
+                    onClick = {
                         val granted =
                             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
                                 PackageManager.PERMISSION_GRANTED
-                        if (enabled && !granted) {
+                        if (granted) {
+                            scope.launch(Dispatchers.IO) { DailyReminder.notify(context, force = true) }
+                        } else {
                             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            setReminderEnabled(enabled)
-                        }
-                    },
-                    // Tapping the row (not the switch) picks the time.
-                    onClick = { showReminderTime = true },
-                )
-                IconToggleItem(
-                    iconRes = R.drawable.rounded_schedule_24,
-                    title = stringResource(R.string.setting_show_time_title),
-                    isChecked = isShowTimeEnabled,
-                    onCheckedChange = { viewModel.setShowTimeEnabled(context, it) },
-                )
-            }
-
-            SectionLabel(stringResource(R.string.sms_monitor_title))
-
-            RoundedCardContainer {
-                IconToggleItem(
-                    iconRes = R.drawable.rounded_sms_24,
-                    title = stringResource(R.string.sms_monitor_title),
-                    isChecked = isSmsMonitorEnabled && hasNotificationAccess,
-                    onCheckedChange = { enabled ->
-                        if (enabled && !hasNotificationAccess) {
-                            showSmsPermissionSheet = true
-                        } else {
-                            settings.setSmsMonitorEnabled(enabled)
-                            isSmsMonitorEnabled = enabled
                         }
                     },
                 )
-                if (isSmsMonitorEnabled && hasNotificationAccess) {
-                    SmsBankListCard(
-                        enabledBanks = enabledSmsBanks,
-                        onToggle = { bank, enabled ->
-                            settings.setSmsBankEnabled(bank.id, enabled)
-                            enabledSmsBanks = settings.enabledSmsBanks()
-                        },
-                    )
-                }
-            }
-
-            SectionLabel(stringResource(R.string.settings_section_backup))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SplitButtonDefaults.Spacing),
-            ) {
-                SplitButtonDefaults.LeadingButton(
-                    onClick = {
-                        val date = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-                        exportLauncher.launch("balance-backup-$date.json")
-                    },
-                    shapes = SplitButtonDefaults.leadingButtonShapesFor(BACKUP_BUTTON_HEIGHT),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(BACKUP_BUTTON_HEIGHT),
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.rounded_save_24),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.backup_export_title))
-                }
-                SplitButtonDefaults.TrailingButton(
-                    onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
-                    shapes = SplitButtonDefaults.trailingButtonShapesFor(BACKUP_BUTTON_HEIGHT),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(BACKUP_BUTTON_HEIGHT),
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.rounded_download_24),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.backup_import_title))
-                }
-            }
-
-            if (isDeveloperModeEnabled) {
-                SectionLabel(stringResource(R.string.settings_section_developer_options))
-
-                RoundedCardContainer {
-                    IconToggleItem(
-                        iconRes = R.drawable.rounded_notifications_24,
-                        title = stringResource(R.string.developer_test_notification),
-                        showToggle = false,
-                        onClick = {
-                            val granted =
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-                                    PackageManager.PERMISSION_GRANTED
-                            if (granted) {
-                                scope.launch(Dispatchers.IO) { DailyReminder.notify(context, force = true) }
-                            } else {
-                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }
-                        },
-                    )
-                }
             }
         }
     }
@@ -326,30 +307,7 @@ fun BalanceSettings(
             },
         )
     }
-
-    categorySheet?.let { target ->
-        key(target) {
-            CategorySheet(
-                category = target.category,
-                defaultType = target.type,
-                onDismissRequest = { categorySheet = null },
-                onSave = viewModel::saveCategory,
-                onDelete = viewModel::deleteCategory,
-            )
-        }
-    }
 }
-
-private fun TransactionType.sectionTitleRes(): Int =
-    when (this) {
-        TransactionType.DEPOSIT -> R.string.settings_section_deposit_types
-        TransactionType.WITHDRAWAL -> R.string.settings_section_withdrawal_types
-    }
-
-private data class CategorySheetTarget(
-    val category: Category?,
-    val type: TransactionType,
-)
 
 private val BACKUP_BUTTON_HEIGHT = 56.dp
 
