@@ -70,6 +70,18 @@
                 android:resource="@xml/balance_widget_info" />
         </receiver>
 
+        <activity
+            android:name=".widget.SummaryWidgetConfigActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/widget_pages_title"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Balance.Translucent">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.SummaryWidgetReceiver"
             android:exported="true"

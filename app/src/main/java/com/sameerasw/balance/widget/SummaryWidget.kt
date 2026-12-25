@@ -23,6 +23,7 @@ import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
@@ -90,8 +91,9 @@ class SummaryWidget : GlanceAppWidget() {
         val summaries = WidgetSummary.observe(context)
         val initial = summaries.first()
         val settings = SettingsRepository(context)
-        val pageSettings = settings.observeWidgetPages()
-        val initialPages = settings.widgetPages()
+        val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
+        val pageSettings = settings.observeWidgetPages(appWidgetId)
+        val initialPages = settings.widgetPages(appWidgetId)
         provideContent {
             val pages by pageSettings.collectAsState(initialPages)
             // Collected here since an update to a running session recomposes without calling provideGlance again
@@ -122,6 +124,14 @@ private suspend fun refreshSources(context: Context) {
 
 class SummaryWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SummaryWidget()
+
+    override fun onDeleted(
+        context: Context,
+        appWidgetIds: IntArray,
+    ) {
+        super.onDeleted(context, appWidgetIds)
+        SettingsRepository(context).clearWidgetPages(appWidgetIds)
+    }
 }
 
 @Composable

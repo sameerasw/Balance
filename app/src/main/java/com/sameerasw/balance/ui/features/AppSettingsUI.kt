@@ -13,7 +13,6 @@ import com.sameerasw.balance.R
 import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
 import com.sameerasw.balance.ui.core.containers.RoundedCardContainer
-import com.sameerasw.balance.ui.sheets.WidgetPagesSheet
 import com.sameerasw.balance.utils.AppLock
 import com.sameerasw.balance.viewmodels.MainViewModel
 
@@ -28,7 +27,6 @@ fun AppSettings(
     val isBlurEnabled by viewModel.isBlurEnabled
     val isHapticsEnabled by viewModel.isHapticsEnabled
     val isDeveloperModeEnabled by viewModel.isDeveloperModeEnabled
-    var showWidgetPages by remember { mutableStateOf(false) }
     var isAppLockEnabled by remember { mutableStateOf(settings.isAppLockEnabled()) }
 
     SettingsPage(title = stringResource(R.string.settings_tab_app), modifier = modifier) {
@@ -53,12 +51,6 @@ fun AppSettings(
                 title = stringResource(R.string.setting_haptics_title),
                 isChecked = isHapticsEnabled,
                 onCheckedChange = { viewModel.setHapticsEnabled(context, it) },
-            )
-            IconToggleItem(
-                iconRes = R.drawable.rounded_widgets_24,
-                title = stringResource(R.string.widget_pages_title),
-                showToggle = false,
-                onClick = { showWidgetPages = true },
             )
         }
 
@@ -91,13 +83,5 @@ fun AppSettings(
                 )
             }
         }
-    }
-
-    if (showWidgetPages) {
-        WidgetPagesSheet(
-            pages = remember { settings.widgetPages() },
-            onChange = viewModel::setWidgetPages,
-            onDismissRequest = { showWidgetPages = false },
-        )
     }
 }

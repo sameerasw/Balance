@@ -144,19 +144,32 @@ class SettingsRepository(context: Context) {
         prefs.edit { putBoolean(KEY_COFFEE_PUSH_SUBSCRIBED, subscribed) }
     }
 
-    fun widgetPages(): WidgetPages = WidgetPages.parse(prefs.getString(KEY_WIDGET_PAGES, null))
+    // Each Summary widget has its own.
+    fun widgetPages(appWidgetId: Int): WidgetPages = WidgetPages.parse(prefs.getString(widgetPagesKey(appWidgetId), null))
 
-    fun setWidgetPages(pages: WidgetPages) {
-        prefs.edit { putString(KEY_WIDGET_PAGES, pages.serialize()) }
+    fun setWidgetPages(
+        appWidgetId: Int,
+        pages: WidgetPages,
+    ) {
+        prefs.edit { putString(widgetPagesKey(appWidgetId), pages.serialize()) }
     }
 
-    fun observeWidgetPages(): Flow<WidgetPages> =
+    fun clearWidgetPages(appWidgetIds: IntArray) {
+        prefs.edit { appWidgetIds.forEach { remove(widgetPagesKey(it)) } }
+    }
+
+    fun observeWidgetPages(appWidgetId: Int): Flow<WidgetPages> =
         callbackFlow {
-            val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key -> if (key == KEY_WIDGET_PAGES) trySend(widgetPages()) }
+            val listener =
+                SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                    if (key == widgetPagesKey(appWidgetId)) trySend(widgetPages(appWidgetId))
+                }
             prefs.registerOnSharedPreferenceChangeListener(listener)
-            trySend(widgetPages())
+            trySend(widgetPages(appWidgetId))
             awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }.conflate()
+
+    private fun widgetPagesKey(appWidgetId: Int) = KEY_WIDGET_PAGES_PREFIX + appWidgetId
 
     // USD cents; 0 notifies for every sale.
     fun saleMinimumCents(): Long = prefs.getLong(KEY_SALE_MINIMUM, 0L)
@@ -189,7 +202,7 @@ class SettingsRepository(context: Context) {
         const val KEY_SPONSOR_NOTIFICATIONS = "github_sponsor_notifications"
         const val KEY_COFFEE_NOTIFICATIONS = "coffee_notifications"
         const val KEY_COFFEE_PUSH_SUBSCRIBED = "coffee_push_subscribed"
-        const val KEY_WIDGET_PAGES = "summary_widget_pages"
+        const val KEY_WIDGET_PAGES_PREFIX = "summary_widget_pages_"
         const val KEY_SALE_MINIMUM = "gumroad_sale_minimum_cents"
     }
 }
