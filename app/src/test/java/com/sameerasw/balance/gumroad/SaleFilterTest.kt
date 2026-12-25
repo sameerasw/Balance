@@ -48,6 +48,14 @@ class SaleFilterTest {
     }
 
     @Test
+    fun oldNewSalesMeanAPingWasMissed() {
+        val now = Instant.parse("2026-12-25T10:20:00Z").toEpochMilli()
+        assertTrue(SaleFilter.hasMissedPing(listOf(sale(createdAt = "2026-12-25T10:05:00Z")), now))
+        assertFalse(SaleFilter.hasMissedPing(listOf(sale(createdAt = "2026-12-25T10:15:00Z")), now))
+        assertFalse(SaleFilter.hasMissedPing(emptyList(), now))
+    }
+
+    @Test
     fun skipsRefundsAndDuplicateRows() {
         listOf("refunded", "is_gift_receiver_purchase", "is_bundle_product_purchase").forEach { flag ->
             assertFalse(SaleFilter.shouldNotify(sale(extra = ""","$flag":true"""), minCents = 0, includesRecurring = true))

@@ -35,6 +35,7 @@ Build/
 build/
 
 local.properties
+google-services.json
 .agents/
 *build.gradle.kts.bak
 

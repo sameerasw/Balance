@@ -38,9 +38,14 @@ object GumroadFormat {
     fun dateTime(value: String?): String =
         value
             ?.let(::parseDateTime)
-            ?.atZoneSameInstant(ZoneId.systemDefault())
-            ?.format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
+            ?.let { dateTime(it.toInstant().toEpochMilli()) }
             .orEmpty()
+
+    fun dateTime(timestamp: Long): String =
+        Instant
+            .ofEpochMilli(timestamp)
+            .atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT))
 }
 
 @StringRes

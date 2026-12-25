@@ -32,6 +32,7 @@ import com.sameerasw.balance.data.repository.SettingsRepository
 import com.sameerasw.balance.gumroad.data.GumroadRepository
 import com.sameerasw.balance.gumroad.notifications.SaleChecks
 import com.sameerasw.balance.gumroad.notifications.SaleNotifications
+import com.sameerasw.balance.gumroad.notifications.SalePush
 import com.sameerasw.balance.ui.components.DigitKeypad
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.core.cards.IconToggleItem
@@ -52,6 +53,8 @@ fun SaleNotificationSettings() {
     var checkMinutes by remember { mutableIntStateOf(settings.saleCheckMinutes()) }
     var minimumCents by remember { mutableLongStateOf(settings.saleMinimumCents()) }
     var showMinimum by remember { mutableStateOf(false) }
+    val hasPush = remember { SalePush.isAvailable(context) }
+    var lastPing by remember { mutableLongStateOf(settings.lastSalePing()) }
 
     val setEnabled: (Boolean) -> Unit = { enabled ->
         settings.setSaleNotificationsEnabled(enabled)
@@ -65,6 +68,7 @@ fun SaleNotificationSettings() {
         }
     LifecycleResumeEffect(Unit) {
         hasPermission = SaleNotifications.hasPermission(context)
+        lastPing = settings.lastSalePing()
         onPauseOrDispose {}
     }
     val isOn = isEnabled && hasPermission
@@ -96,23 +100,39 @@ fun SaleNotificationSettings() {
                 showToggle = false,
                 onClick = { showMinimum = true },
             )
-            IconToggleItem(
-                iconRes = R.drawable.rounded_schedule_24,
-                title = stringResource(R.string.gumroad_setting_sale_interval),
-                description = stringResource(R.string.gumroad_setting_minutes, checkMinutes),
-                showToggle = false,
-            )
-            SegmentedPicker(
-                items = SaleChecks.INTERVALS_MINUTES,
-                selectedItem = checkMinutes,
-                onItemSelected = {
-                    settings.setSaleCheckMinutes(it)
-                    checkMinutes = it
-                    SaleChecks.schedule(context, restart = true)
-                },
-                labelProvider = { it.toString() },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val isPushActive = hasPush && lastPing > 0
+            if (hasPush) {
+                IconToggleItem(
+                    iconRes = R.drawable.rounded_bolt_24,
+                    title = stringResource(R.string.gumroad_setting_instant),
+                    description =
+                        if (isPushActive) {
+                            stringResource(R.string.gumroad_setting_instant_on, GumroadFormat.dateTime(lastPing))
+                        } else {
+                            stringResource(R.string.gumroad_setting_instant_waiting)
+                        },
+                    showToggle = false,
+                )
+            }
+            if (!isPushActive) {
+                IconToggleItem(
+                    iconRes = R.drawable.rounded_schedule_24,
+                    title = stringResource(R.string.gumroad_setting_sale_interval),
+                    description = stringResource(R.string.gumroad_setting_minutes, checkMinutes),
+                    showToggle = false,
+                )
+                SegmentedPicker(
+                    items = SaleChecks.INTERVALS_MINUTES,
+                    selectedItem = checkMinutes,
+                    onItemSelected = {
+                        settings.setSaleCheckMinutes(it)
+                        checkMinutes = it
+                        SaleChecks.schedule(context, restart = true)
+                    },
+                    labelProvider = { it.toString() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 

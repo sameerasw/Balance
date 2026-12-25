@@ -24,6 +24,7 @@ object SaleNotifications {
     private const val RECURRING_CHANNEL = "gumroad_recurring_sales"
     private const val SALE_ID = 2001
     private const val SUMMARY_ID = 2002
+    private const val PING_TEST_ID = 2003
     private const val REQUEST_CODE = 2001
     private const val GUMROAD_PINK = 0xFFFF90E8.toInt()
     private const val LARGE_ICON_DP = 48
@@ -40,6 +41,18 @@ object SaleNotifications {
         val (recurring, purchases) = sales.partition { it.isRecurring }
         postGroup(context, SALES_CHANNEL, purchases)
         postGroup(context, RECURRING_CHANNEL, recurring)
+    }
+
+    fun postPingTest(context: Context) {
+        if (!hasPermission(context)) return
+        createChannels(context)
+        val notification =
+            base(context, SALES_CHANNEL)
+                .setContentTitle(context.getString(R.string.gumroad_ping_test_title))
+                .setContentText(context.getString(R.string.gumroad_ping_test_text))
+                .setLargeIcon(logo(context))
+                .build()
+        context.getSystemService(NotificationManager::class.java).notify(PING_TEST_ID, notification)
     }
 
     fun postTest(context: Context) {

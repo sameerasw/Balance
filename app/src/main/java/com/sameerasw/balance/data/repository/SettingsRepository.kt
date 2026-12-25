@@ -108,6 +108,19 @@ class SettingsRepository(context: Context) {
         prefs.edit { putInt(KEY_SALE_CHECK_MINUTES, minutes) }
     }
 
+    fun isSalePushSubscribed(): Boolean = prefs.getBoolean(KEY_SALE_PUSH_SUBSCRIBED, false)
+
+    fun setSalePushSubscribed(subscribed: Boolean) {
+        prefs.edit { putBoolean(KEY_SALE_PUSH_SUBSCRIBED, subscribed) }
+    }
+
+    // 0 while pings aren't known to arrive.
+    fun lastSalePing(): Long = prefs.getLong(KEY_LAST_SALE_PING, 0L)
+
+    fun setLastSalePing(timestamp: Long) {
+        prefs.edit { putLong(KEY_LAST_SALE_PING, timestamp) }
+    }
+
     // USD cents; 0 notifies for every sale.
     fun saleMinimumCents(): Long = prefs.getLong(KEY_SALE_MINIMUM, 0L)
 
@@ -134,6 +147,8 @@ class SettingsRepository(context: Context) {
         const val KEY_SALE_NOTIFICATIONS = "gumroad_sale_notifications"
         const val KEY_RECURRING_SALE_NOTIFICATIONS = "gumroad_recurring_sale_notifications"
         const val KEY_SALE_CHECK_MINUTES = "gumroad_sale_check_minutes"
+        const val KEY_SALE_PUSH_SUBSCRIBED = "gumroad_sale_push_subscribed"
+        const val KEY_LAST_SALE_PING = "gumroad_last_sale_ping"
         const val KEY_SALE_MINIMUM = "gumroad_sale_minimum_cents"
     }
 }

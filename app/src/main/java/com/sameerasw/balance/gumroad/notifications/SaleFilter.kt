@@ -4,6 +4,13 @@ import com.sameerasw.balance.gumroad.data.api.SaleDto
 import com.sameerasw.balance.gumroad.data.parseDateTime
 
 object SaleFilter {
+    private const val PING_GRACE_MS = 10 * 60 * 1000L
+
+    fun hasMissedPing(
+        newSales: List<SaleDto>,
+        now: Long,
+    ): Boolean = newSales.any { sale -> sale.createdMillis?.let { now - it > PING_GRACE_MS } == true }
+
     fun newSales(
         sales: List<SaleDto>,
         since: Long,

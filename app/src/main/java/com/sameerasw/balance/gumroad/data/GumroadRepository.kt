@@ -50,6 +50,7 @@ class GumroadRepository private constructor(private val context: Context) {
     private val dao = database.gumroadDao()
     private val transactionDao = database.transactionDao()
     private val syncLock = Mutex()
+    private val salesLock = Mutex()
 
     private val token = MutableStateFlow(account.getString(KEY_TOKEN, null).orEmpty())
     private val _user = MutableStateFlow(readUser())
@@ -103,14 +104,17 @@ class GumroadRepository private constructor(private val context: Context) {
     val isSyncDue: Boolean
         get() = System.currentTimeMillis() - account.getLong(KEY_LAST_SYNC, 0L) !in 0 until SYNC_INTERVAL_MS
 
-    suspend fun sync(full: Boolean = false) =
+    suspend fun sync(
+        full: Boolean = false,
+        force: Boolean = false,
+    ) =
         withContext(Dispatchers.IO) {
             syncLock.withLock {
                 val currentToken = token.value
                 if (currentToken.isEmpty()) return@withLock
                 val lastSync = account.getLong(KEY_LAST_SYNC, 0L)
                 val now = System.currentTimeMillis()
-                if (!full && !isSyncDue) return@withLock
+                if (!full && !force && !isSyncDue) return@withLock
 
                 val replacesAll = full || lastSync == 0L
                 val after = if (replacesAll) _startDate.value else recentStart(now)
@@ -146,7 +150,9 @@ class GumroadRepository private constructor(private val context: Context) {
     }
 
     // Sales not returned by an earlier call. The first call only marks where to start from.
-    suspend fun newSales(): List<SaleDto> {
+    suspend fun newSales(): List<SaleDto> = salesLock.withLock { findNewSales() }
+
+    private suspend fun findNewSales(): List<SaleDto> {
         val since = account.getLong(KEY_SALES_SINCE, 0L)
         if (since == 0L) {
             account.edit { putLong(KEY_SALES_SINCE, System.currentTimeMillis()) }

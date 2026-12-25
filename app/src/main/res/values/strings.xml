@@ -278,4 +278,9 @@
     <string name="gumroad_setting_minutes">Every %1$d minutes</string>
     <string name="gumroad_test_product">Test product</string>
     <string name="developer_test_sale_notification">Send test sale notifications</string>
+    <string name="gumroad_setting_instant">Instant alerts</string>
+    <string name="gumroad_setting_instant_on">On, last ping %1$s</string>
+    <string name="gumroad_setting_instant_waiting">Waiting for the first ping</string>
+    <string name="gumroad_ping_test_title">Instant sale alerts are working</string>
+    <string name="gumroad_ping_test_text">Test ping received from Gumroad</string>
 </resources>
