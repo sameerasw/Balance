@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -48,6 +50,7 @@ fun WidgetPagesSheet(
     pages: WidgetPages,
     onChange: (WidgetPages) -> Unit,
     onDismissRequest: () -> Unit,
+    scrimColor: Color = BottomSheetDefaults.ScrimColor,
 ) {
     val view = LocalView.current
     val listState = rememberLazyListState()
@@ -81,7 +84,7 @@ fun WidgetPagesSheet(
             HapticUtil.performScrollTickHaptic(view)
         }
 
-    BalanceBottomSheet(onDismissRequest = onDismissRequest) {
+    BalanceBottomSheet(onDismissRequest = onDismissRequest, scrimColor = scrimColor) {
         Text(
             text = stringResource(R.string.widget_pages_title),
             style = MaterialTheme.typography.titleMedium,
