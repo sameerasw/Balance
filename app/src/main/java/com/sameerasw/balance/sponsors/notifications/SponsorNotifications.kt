@@ -22,6 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object SponsorNotifications {
+    const val EXTRA_OPEN_SPONSORS = "open_sponsors"
+
     private const val CHANNEL = "github_sponsors"
     private const val SPONSOR_ID = 3001
     private const val SUMMARY_ID = 3002
@@ -83,7 +85,8 @@ object SponsorNotifications {
                     context,
                     REQUEST_CODE,
                     Intent(context, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(EXTRA_OPEN_SPONSORS, true),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             ).setAutoCancel(true)

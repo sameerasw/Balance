@@ -141,7 +141,7 @@ fun PayoutsPage(
     }
 }
 
-private fun LazyListScope.payoutRows(
+fun LazyListScope.payoutRows(
     payouts: List<GumroadPayout>,
     firstRow: Int,
     rowCount: Int,
@@ -280,7 +280,7 @@ private fun totalsByCurrency(payouts: List<GumroadPayout>): Map<String, Currency
         .groupBy { it.currency }
         .mapValues { (_, group) -> CurrencyTotal(group.sumOf { it.amountCents }, group.size) }
 
-private data class SummaryCard(
+data class SummaryCard(
     val iconRes: Int,
     val label: String?,
     val value: String,
@@ -343,6 +343,11 @@ private fun SummaryCards(
                 )
             }
         }
+    SummaryCardPager(cards)
+}
+
+@Composable
+fun SummaryCardPager(cards: List<SummaryCard>) {
     if (cards.isEmpty()) return
 
     HorizontalPager(

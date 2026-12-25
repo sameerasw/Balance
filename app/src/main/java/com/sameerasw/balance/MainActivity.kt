@@ -37,6 +37,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,9 @@ import com.sameerasw.balance.gumroad.ui.SalesPage
 import com.sameerasw.balance.gumroad.widget.GumroadWidget
 import com.sameerasw.balance.island.BalanceIslandService
 import com.sameerasw.balance.reminders.DailyReminder
+import com.sameerasw.balance.sponsors.SponsorsViewModel
+import com.sameerasw.balance.sponsors.notifications.SponsorNotifications
+import com.sameerasw.balance.sponsors.ui.SponsorsPage
 import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
 import com.sameerasw.balance.ui.components.FabMenuAction
@@ -80,8 +84,10 @@ import com.sameerasw.balance.ui.components.PagerToolbar
 import com.sameerasw.balance.ui.components.PagerToolbarBottomInset
 import com.sameerasw.balance.ui.components.PagerToolbarBottomMargin
 import com.sameerasw.balance.ui.components.PagerToolbarHeight
+import com.sameerasw.balance.ui.components.ToolbarTab
 import com.sameerasw.balance.ui.components.UndoChip
 import com.sameerasw.balance.ui.features.HomeScreen
+import com.sameerasw.balance.ui.features.SettingsDetail
 import com.sameerasw.balance.ui.features.SettingsTab
 import com.sameerasw.balance.ui.sheets.LocalSheetSharedTransitionScope
 import com.sameerasw.balance.ui.sheets.PayoutSheetState
@@ -106,6 +112,7 @@ class MainActivity : AppCompatActivity() {
     private val widgetNewType = mutableStateOf<TransactionType?>(null)
     private val widgetOpenPayouts = mutableStateOf(false)
     private val notificationOpenSales = mutableStateOf(false)
+    private val notificationOpenSponsors = mutableStateOf(false)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -120,6 +127,10 @@ class MainActivity : AppCompatActivity() {
         if (intent?.getBooleanExtra(SaleNotifications.EXTRA_OPEN_SALES, false) == true) {
             intent.removeExtra(SaleNotifications.EXTRA_OPEN_SALES)
             notificationOpenSales.value = true
+        }
+        if (intent?.getBooleanExtra(SponsorNotifications.EXTRA_OPEN_SPONSORS, false) == true) {
+            intent.removeExtra(SponsorNotifications.EXTRA_OPEN_SPONSORS)
+            notificationOpenSponsors.value = true
         }
         val type = intent?.getStringExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE) ?: return
         intent.removeExtra(BalanceWidget.EXTRA_NEW_TRANSACTION_TYPE)
@@ -158,6 +169,7 @@ class MainActivity : AppCompatActivity() {
             val density = LocalDensity.current
             val viewModel: MainViewModel = viewModel()
             val gumroadViewModel: GumroadViewModel = viewModel()
+            val sponsorsViewModel: SponsorsViewModel = viewModel()
 
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
@@ -210,7 +222,13 @@ class MainActivity : AppCompatActivity() {
             }
 
             val isGumroadConnected = gumroadViewModel.isConnected
-            val pagerState = rememberPagerState { 1 + if (isGumroadConnected) GumroadTab.entries.size else 1 }
+            val savedSponsors by sponsorsViewModel.saved.collectAsState()
+            val gumroadTabs =
+                if (isGumroadConnected) GumroadTab.entries.map { it.toolbarTab } else listOf(SettingsTab.GUMROAD.toolbarTab)
+            // Null until GitHub is connected
+            val sponsorsPage = if (savedSponsors != null) PAYOUTS_PAGE + gumroadTabs.size else null
+            val tabs = listOf(SettingsTab.BALANCE.toolbarTab) + gumroadTabs + listOfNotNull(SponsorsTab.takeIf { sponsorsPage != null })
+            val pagerState = rememberPagerState { tabs.size }
             val scope = rememberCoroutineScope()
             var isDatePickerOpen by remember { mutableStateOf(false) }
             var isFabMenuOpen by remember { mutableStateOf(false) }
@@ -254,6 +272,14 @@ class MainActivity : AppCompatActivity() {
                     notificationOpenSales.value = false
                     sheetTarget = null
                     gumroadViewModel.refreshSales(force = true)
+                }
+            }
+            val isSponsorsPending = notificationOpenSponsors.value
+            LaunchedEffect(isSponsorsPending) {
+                if (isSponsorsPending) {
+                    if (sponsorsPage != null) pagerState.scrollToPage(sponsorsPage)
+                    notificationOpenSponsors.value = false
+                    sheetTarget = null
                 }
             }
             LaunchedEffect(isSheetMorphing, sheetTarget) {
@@ -358,6 +384,16 @@ class MainActivity : AppCompatActivity() {
                                                 .offset { IntOffset(0, contentOffsetY.toInt()) }
                                                 .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
                                     )
+                                } else if (page == sponsorsPage) {
+                                    SponsorsPage(
+                                        viewModel = sponsorsViewModel,
+                                        payouts = gumroadViewModel.sponsorPayouts,
+                                        linkedKeys = gumroadViewModel.linkedDeposits.keys,
+                                        isActive = pagerState.settledPage == page,
+                                        sheetTransition = sheetTransition,
+                                        onPayoutClick = { openTarget(payoutTarget(it.key, fromPayoutsPage = true)) },
+                                        modifier = scrollContentModifier,
+                                    )
                                 } else if (!isGumroadConnected) {
                                     ConnectPage(
                                         isConnecting = gumroadViewModel.isConnecting,
@@ -391,17 +427,16 @@ class MainActivity : AppCompatActivity() {
 
                             val openSettings = {
                                 isFabMenuOpen = false
-                                val tab = if (isOnHome) SettingsTab.BALANCE else SettingsTab.GUMROAD
-                                context.startActivity(SettingsActivity.intent(context, tab))
+                                context.startActivity(
+                                    when (pagerState.currentPage) {
+                                        HOME_PAGE -> SettingsActivity.intent(context, SettingsTab.BALANCE)
+                                        sponsorsPage -> SettingsActivity.detailIntent(context, SettingsDetail.GITHUB_SPONSORS)
+                                        else -> SettingsActivity.intent(context, SettingsTab.GUMROAD)
+                                    },
+                                )
                             }
                             PagerToolbar(
-                                tabs =
-                                    listOf(SettingsTab.BALANCE.toolbarTab) +
-                                        if (isGumroadConnected) {
-                                            GumroadTab.entries.map { it.toolbarTab }
-                                        } else {
-                                            listOf(SettingsTab.GUMROAD.toolbarTab)
-                                        },
+                                tabs = tabs,
                                 position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
                                 onSelect = { page ->
                                     isFabMenuOpen = false
@@ -495,8 +530,8 @@ class MainActivity : AppCompatActivity() {
                                         HapticUtil.performCreatedHaptic(rootView)
                                     },
                                     onShowPayout = {
-                                        val isGumroad = it.source == PayoutSource.GUMROAD
-                                        jumpTo(if (isGumroad) PAYOUTS_PAGE else HOME_PAGE, payoutTarget(it.key, fromPayoutsPage = isGumroad))
+                                        val page = if (it.source == PayoutSource.GITHUB) sponsorsPage else PAYOUTS_PAGE
+                                        jumpTo(page ?: HOME_PAGE, payoutTarget(it.key, fromPayoutsPage = page != null))
                                     },
                                     onShowDeposit = { jumpTo(HOME_PAGE, TransactionSheetTarget(it.id, TransactionSheetMode.DETAILS)) },
                                 ),
@@ -544,6 +579,8 @@ class MainActivity : AppCompatActivity() {
 private const val HOME_PAGE = 0
 private const val PAYOUTS_PAGE = 1
 private const val SALES_PAGE = 2
+
+private val SponsorsTab = ToolbarTab(R.string.sponsors_tab, R.drawable.rounded_heart_smile_24)
 
 private fun gumroadTabAt(page: Int): GumroadTab = GumroadTab.entries[(page - 1).coerceIn(GumroadTab.entries.indices)]
 

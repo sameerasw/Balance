@@ -55,6 +55,15 @@ class SponsorPayoutsTest {
     }
 
     @Test
+    fun countsAsPaidOnceLinkedOrLongPast() {
+        val list = listOf(saved(january, 2_500))
+        val sent = SponsorPayouts.toPayouts(list, january.plusDays(1), ZoneOffset.UTC)
+        assertTrue(SponsorPayouts.markLinked(sent, setOf("github_2027-01-22")).single().isCompleted)
+        assertFalse(SponsorPayouts.markLinked(sent, emptySet()).single().isCompleted)
+        assertTrue(SponsorPayouts.toPayouts(list, january.plusDays(15), ZoneOffset.UTC).single().isCompleted)
+    }
+
+    @Test
     fun leavesTheTimelineTwoWeeksAfterItWasSent() {
         fun shownAfter(days: Long): Boolean {
             val today = january.plusDays(days)

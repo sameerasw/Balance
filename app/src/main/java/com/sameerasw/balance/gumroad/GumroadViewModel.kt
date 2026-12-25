@@ -14,6 +14,7 @@ import com.sameerasw.balance.gumroad.data.GumroadRepository
 import com.sameerasw.balance.gumroad.data.PayoutMatcher
 import com.sameerasw.balance.gumroad.data.api.ProductDto
 import com.sameerasw.balance.gumroad.data.api.SaleDto
+import com.sameerasw.balance.sponsors.data.SponsorPayouts
 import com.sameerasw.balance.sponsors.data.SponsorsException
 import com.sameerasw.balance.sponsors.data.SponsorsRepository
 import com.sameerasw.balance.sponsors.notifications.SponsorChecks
@@ -103,10 +104,10 @@ class GumroadViewModel(application: Application) : AndroidViewModel(application)
             ) { payouts, transactions, dismissed, sponsorPayouts -> PayoutInputs(payouts, sponsorPayouts, transactions, dismissed) }
                 .collect { (latest, latestSponsors, transactions, dismissed) ->
                     payouts = latest
-                    sponsorPayouts = latestSponsors
                     timelinePayouts =
                         PayoutMatcher.forTimeline(latest + latestSponsors, transactions, dismissed, System.currentTimeMillis())
                     linkedDeposits = transactions.filter { it.payoutKey != null }.associateBy { it.payoutKey.orEmpty() }
+                    sponsorPayouts = SponsorPayouts.markLinked(latestSponsors, linkedDeposits.keys)
                 }
         }
     }

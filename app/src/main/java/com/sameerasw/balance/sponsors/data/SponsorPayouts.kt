@@ -14,6 +14,8 @@ object SponsorPayouts {
     private const val MAX_SAVED = 24
     private const val CURRENCY = "USD"
     private const val STATUS_IN_FLIGHT = "processing"
+    private const val STATUS_COMPLETED = "completed"
+    private const val ARRIVAL_DAYS = 14L
 
     fun update(
         saved: List<SavedSponsorPayout>,
@@ -37,7 +39,7 @@ object SponsorPayouts {
                 key = PayoutSource.GITHUB_KEY_PREFIX + payout.date,
                 amountCents = payout.amountCents,
                 currency = CURRENCY,
-                status = STATUS_IN_FLIGHT,
+                status = if (today > date.plusDays(ARRIVAL_DAYS)) STATUS_COMPLETED else STATUS_IN_FLIGHT,
                 createdAt = date.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli(),
                 processedAt = null,
                 processor = null,
@@ -45,6 +47,11 @@ object SponsorPayouts {
                 isUpcoming = date >= today,
             )
         }
+
+    fun markLinked(
+        payouts: List<GumroadPayout>,
+        linkedKeys: Set<String>,
+    ): List<GumroadPayout> = payouts.map { if (it.key in linkedKeys) it.copy(status = STATUS_COMPLETED) else it }
 
     private val SavedSponsorPayout.localDate: LocalDate?
         get() = runCatching { LocalDate.parse(date) }.getOrNull()

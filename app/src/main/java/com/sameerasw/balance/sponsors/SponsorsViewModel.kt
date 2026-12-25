@@ -49,8 +49,8 @@ class SponsorsViewModel(application: Application) : AndroidViewModel(application
         error = null
     }
 
-    fun refresh() {
-        if (!repository.isConnected || !repository.isRefreshDue) return
+    fun refresh(force: Boolean = false) {
+        if (!repository.isConnected || (!force && !repository.isRefreshDue)) return
         load { SponsorChecks.refresh(getApplication()) }
     }
 
