@@ -51,7 +51,6 @@
     <string name="search_clear">Clear search</string>
     <string name="search_empty_title">No matches</string>
     <string name="search_empty_desc">Try a different word or amount</string>
-    <string name="menu_view_title">View</string>
     <string name="menu_view_all">All transactions</string>
     <string name="menu_view_subscriptions">Subscriptions</string>
     <string name="subscriptions_empty_title">No subscriptions here</string>

@@ -41,8 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sameerasw.balance.R
-import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
-import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
+import com.sameerasw.balance.ui.components.PagerToolbarBottomMargin
+import com.sameerasw.balance.ui.components.PagerToolbarHeight
 import com.sameerasw.balance.utils.HapticUtil
 
 fun segmentShape(
@@ -60,7 +60,7 @@ fun gumroadContentPadding(): PaddingValues =
         top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 16.dp,
         bottom =
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight + 24.dp,
+                PagerToolbarBottomMargin + PagerToolbarHeight + 24.dp,
     )
 
 @Composable

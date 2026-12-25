@@ -108,7 +108,7 @@ fun payoutSurfaceKey(
     fromPayoutsPage: Boolean,
 ): String = "surface_${if (fromPayoutsPage) "page_" else ""}${payoutKeyPrefix(payoutKey)}"
 
-const val SHEET_MENU_SURFACE_KEY = "surface_menu"
+const val SHEET_FAB_SURFACE_KEY = "surface_fab"
 
 // A type's history sheet grows out of the avatar that was tapped, on one particular bubble.
 fun avatarSurfaceKey(transactionId: Long?): String = "surface_avatar_$transactionId"

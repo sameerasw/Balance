@@ -85,7 +85,6 @@ import kotlinx.coroutines.launch
 enum class TransactionSheetMode {
     DETAILS,
     EDIT,
-    MENU,
     HISTORY,
     SUMMARY,
 }
@@ -135,15 +134,13 @@ fun TransactionSheetTarget?.shows(transaction: Transaction): Boolean =
                 (mode == TransactionSheetMode.HISTORY && categoryId != null && categoryId == transaction.categoryId)
         )
 
-// The menu opened from the middle floating button.
-val MenuSheetTarget = TransactionSheetTarget(transactionId = null, mode = TransactionSheetMode.MENU)
-
-// The summary opened from the menu. It takes over the menu's sheet, so it closes back into the same button.
 val SummarySheetTarget = TransactionSheetTarget(transactionId = null, mode = TransactionSheetMode.SUMMARY)
 
-// Whether the middle floating button is what this sheet grew out of.
-val TransactionSheetTarget?.opensFromMenuButton: Boolean
-    get() = this?.mode == TransactionSheetMode.MENU || this?.mode == TransactionSheetMode.SUMMARY
+// Whether this sheet grew out of the floating button: the summary, or a brand-new transaction.
+val TransactionSheetTarget?.opensFromFab: Boolean
+    get() =
+        this != null &&
+            (mode == TransactionSheetMode.SUMMARY || (mode == TransactionSheetMode.EDIT && transactionId == null && ruleId == null))
 
 class PayoutSheetState(
     val payouts: List<GumroadPayout>,
@@ -185,10 +182,6 @@ fun TransactionSheetHost(
     ) -> Unit,
     onDelete: (Transaction) -> Unit,
     onDuplicate: (Transaction, Long) -> Unit,
-    isSubscriptionsView: Boolean,
-    onSubscriptionsViewChange: (Boolean) -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenSearch: () -> Unit,
     onDraftChange: (TransactionDraft?) -> Unit,
     onSave: (
         original: Transaction?,
@@ -287,7 +280,7 @@ fun TransactionSheetHost(
                 SheetSurface(
                     surfaceKey =
                         when {
-                            shown.opensFromMenuButton -> SHEET_MENU_SURFACE_KEY
+                            shown.opensFromFab -> SHEET_FAB_SURFACE_KEY
                             shown.mode == TransactionSheetMode.HISTORY -> avatarSurfaceKey(shown.sourceTransactionId)
                             shown.ruleId != null -> sheetRuleSurfaceKey(shown.ruleId)
                             shown.payoutKey != null -> payoutSurfaceKey(shown.payoutKey, shown.fromPayoutsPage)
@@ -327,23 +320,6 @@ fun TransactionSheetHost(
                                         transactions = transactions.filter { it.categoryId == category.id },
                                     )
                                 }
-                            } else if (state.mode == TransactionSheetMode.MENU) {
-                                MenuSheetContent(
-                                    isSubscriptionsView = isSubscriptionsView,
-                                    onSubscriptionsViewChange = { subscriptions ->
-                                        onSubscriptionsViewChange(subscriptions)
-                                        onTargetChange(null)
-                                    },
-                                    onOpenSettings = {
-                                        onTargetChange(null)
-                                        onOpenSettings()
-                                    },
-                                    onOpenSearch = {
-                                        onTargetChange(null)
-                                        onOpenSearch()
-                                    },
-                                    onOpenSummary = { onTargetChange(SummarySheetTarget) },
-                                )
                             } else if (state.mode == TransactionSheetMode.SUMMARY) {
                                 SummaryContent(
                                     transactions = transactions,

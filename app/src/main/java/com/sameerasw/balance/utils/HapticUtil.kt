@@ -9,6 +9,9 @@ import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.mutableStateOf
+import kotlin.math.pow
+
+private const val RAMP_STEP_MS = 20L
 
 object HapticUtil {
     val isAppHapticsEnabled = mutableStateOf(true)
@@ -58,6 +61,58 @@ object HapticUtil {
                 .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.25f, 30)
                 .compose()
         vibrator.vibrate(effect)
+    }
+
+    // Builds up while the toolbar is held, as in Essentials.
+    fun startTickRampHaptic(
+        context: Context,
+        durationMs: Long,
+    ) {
+        if (!isAppHapticsEnabled.value) return
+        val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
+        if (!vibrator.hasVibrator()) return
+        val effect =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && vibrator.areEnvelopeEffectsSupported()) {
+                VibrationEffect
+                    .BasicEnvelopeBuilder()
+                    .setInitialSharpness(0.1f)
+                    .addControlPoint(0.08f, 0.2f, (durationMs * 0.35f).toLong())
+                    .addControlPoint(0.35f, 0.5f, (durationMs * 0.4f).toLong())
+                    .addControlPoint(0.75f, 0.85f, (durationMs * 0.25f).toLong())
+                    .addControlPoint(0f, 0.85f, 20L)
+                    .build()
+            } else if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE)) {
+                VibrationEffect
+                    .startComposition()
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE, 0.8f)
+                    .compose()
+            } else {
+                val steps = (durationMs / RAMP_STEP_MS).toInt().coerceAtLeast(10)
+                val amplitudes = IntArray(steps) { (1 + 79 * ((it + 1f) / steps).pow(1.6f)).toInt() }
+                VibrationEffect.createWaveform(LongArray(steps) { RAMP_STEP_MS }, amplitudes, -1)
+            }
+        runCatching { vibrator.vibrate(effect) }
+    }
+
+    fun stopHoldHaptic(context: Context) {
+        context.getSystemService(VibratorManager::class.java)?.defaultVibrator?.cancel()
+    }
+
+    fun performOpenClickHaptic(context: Context) {
+        if (!isAppHapticsEnabled.value) return
+        val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator ?: return
+        if (!vibrator.hasVibrator()) return
+        vibrator.cancel()
+        vibrator.vibrate(
+            if (vibrator.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK)) {
+                VibrationEffect
+                    .startComposition()
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 1f)
+                    .compose()
+            } else {
+                VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+            },
+        )
     }
 
     fun performVirtualKeyHaptic(view: View) {

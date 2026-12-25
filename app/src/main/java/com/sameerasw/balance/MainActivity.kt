@@ -21,19 +21,22 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -69,26 +72,24 @@ import com.sameerasw.balance.island.BalanceIslandService
 import com.sameerasw.balance.reminders.DailyReminder
 import com.sameerasw.balance.ui.activities.SettingsActivity
 import com.sameerasw.balance.ui.components.BlurredScreen
+import com.sameerasw.balance.ui.components.FabMenuAction
 import com.sameerasw.balance.ui.components.LockScreen
-import com.sameerasw.balance.ui.components.NewTransactionButtons
-import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
-import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
+import com.sameerasw.balance.ui.components.MainFab
 import com.sameerasw.balance.ui.components.PagerToolbar
 import com.sameerasw.balance.ui.components.PagerToolbarBottomInset
+import com.sameerasw.balance.ui.components.PagerToolbarBottomMargin
+import com.sameerasw.balance.ui.components.PagerToolbarHeight
 import com.sameerasw.balance.ui.components.UndoChip
 import com.sameerasw.balance.ui.features.HomeScreen
 import com.sameerasw.balance.ui.features.SettingsTab
-import com.sameerasw.balance.ui.sheets.LocalSheetAnimatedVisibilityScope
 import com.sameerasw.balance.ui.sheets.LocalSheetSharedTransitionScope
-import com.sameerasw.balance.ui.sheets.MenuSheetTarget
 import com.sameerasw.balance.ui.sheets.PayoutSheetState
+import com.sameerasw.balance.ui.sheets.SummarySheetTarget
 import com.sameerasw.balance.ui.sheets.TransactionSheetHost
 import com.sameerasw.balance.ui.sheets.TransactionSheetMode
 import com.sameerasw.balance.ui.sheets.TransactionSheetTarget
 import com.sameerasw.balance.ui.sheets.categoryHistoryTarget
 import com.sameerasw.balance.ui.sheets.payoutTarget
-import com.sameerasw.balance.ui.sheets.sheetSharedContainer
-import com.sameerasw.balance.ui.sheets.sheetSurfaceKey
 import com.sameerasw.balance.ui.theme.BalanceTheme
 import com.sameerasw.balance.utils.AppLock
 import com.sameerasw.balance.utils.HapticUtil
@@ -210,6 +211,7 @@ class MainActivity : AppCompatActivity() {
             val pagerState = rememberPagerState { 1 + if (isGumroadConnected) GumroadTab.entries.size else 1 }
             val scope = rememberCoroutineScope()
             var isDatePickerOpen by remember { mutableStateOf(false) }
+            var isFabMenuOpen by remember { mutableStateOf(false) }
             val jumpTo: (Int, TransactionSheetTarget) -> Unit = { page, target ->
                 sheetTarget = null
                 pendingOpen = target
@@ -291,6 +293,10 @@ class MainActivity : AppCompatActivity() {
                         BackHandler(enabled = isOnHome && viewModel.searchQuery != null && sheetTarget == null) {
                             viewModel.searchQuery = null
                         }
+                        BackHandler(enabled = isFabMenuOpen) { isFabMenuOpen = false }
+                        LaunchedEffect(isOnHome, sheetTarget) {
+                            if (!isOnHome || sheetTarget != null) isFabMenuOpen = false
+                        }
 
                         // While a sheet is open the bottom blur grows past its top edge, so the gaps around
                         // the floating sheet show softened content rather than sharp text.
@@ -313,7 +319,7 @@ class MainActivity : AppCompatActivity() {
                             HorizontalPager(
                                 state = pagerState,
                                 beyondViewportPageCount = 1,
-                                userScrollEnabled = sheetTarget == null && viewModel.searchQuery == null && !isDatePickerOpen,
+                                userScrollEnabled = sheetTarget == null && viewModel.searchQuery == null && !isDatePickerOpen && !isFabMenuOpen,
                             ) { page ->
                                 if (page == HOME_PAGE) {
                                     HomeScreen(
@@ -371,71 +377,77 @@ class MainActivity : AppCompatActivity() {
                                 }
                             }
 
-                            // 0 on Balance, 1 on any Gumroad page, in between while swiping.
-                            val gumroadFraction by remember {
-                                derivedStateOf { (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f) }
-                            }
-                            val areBalanceButtonsShown by remember { derivedStateOf { gumroadFraction < 1f } }
-                            val isGumroadToolbarShown by remember { derivedStateOf { gumroadFraction > 0f } }
-
-                            if (areBalanceButtonsShown) {
-                                // Morphs into the sheet when adding a new transaction.
-                                sheetTransition.AnimatedVisibility(
-                                    // Only a brand-new transaction morphs out of the whole group; the menu, a suggestion and a
-                                    // type's history have no transaction id either but open from elsewhere.
-                                    visible = {
-                                        !(it != null && it.transactionId == null && it.ruleId == null && it.mode == TransactionSheetMode.EDIT)
-                                    },
-                                    enter = fadeIn(),
-                                    exit = fadeOut(),
+                            AnimatedVisibility(visible = isFabMenuOpen, enter = fadeIn(), exit = fadeOut()) {
+                                Box(
                                     modifier =
                                         Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .windowInsetsPadding(WindowInsets.navigationBars)
-                                            .padding(bottom = NewTransactionButtonsBottomMargin)
-                                            .offset { IntOffset(0, fabOffsetY.toInt()) }
-                                            .graphicsLayer {
-                                                alpha = entranceProgress.value.coerceIn(0f, 1f) * (1f - gumroadFraction)
-                                                translationY = gumroadFraction * size.height
-                                            },
-                                ) {
-                                    CompositionLocalProvider(LocalSheetAnimatedVisibilityScope provides this) {
-                                        NewTransactionButtons(
-                                            onAdd = { type -> openSheet(null, TransactionSheetMode.EDIT, type) },
-                                            onMenu = {
-                                                if (!isSheetMorphing && sheetTarget == null) sheetTarget = MenuSheetTarget
-                                            },
-                                            sheetTransition = sheetTransition,
-                                            modifier =
-                                                Modifier.sheetSharedContainer(
-                                                    sheetSurfaceKey(null),
-                                                    RoundedCornerShape(NewTransactionButtonsHeight / 2),
-                                                ),
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (isGumroadConnected && isGumroadToolbarShown) {
-                                PagerToolbar(
-                                    tabs = GumroadTab.entries.map { it.toolbarTab },
-                                    // Stays on the first tab while swiping in from Balance
-                                    position = { (pagerState.currentPage + pagerState.currentPageOffsetFraction - 1f).coerceAtLeast(0f) },
-                                    onSelect = { tab -> scope.launch { pagerState.animateScrollToPage(PAYOUTS_PAGE + tab) } },
-                                    buttonIconRes = R.drawable.rounded_settings_24,
-                                    buttonLabelRes = R.string.settings_title,
-                                    onButtonClick = { context.startActivity(SettingsActivity.intent(context, SettingsTab.GUMROAD)) },
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .windowInsetsPadding(WindowInsets.navigationBars)
-                                            .padding(bottom = NewTransactionButtonsBottomMargin - PagerToolbarBottomInset)
-                                            .graphicsLayer {
-                                                alpha = gumroadFraction
-                                                translationY = (1f - gumroadFraction) * size.height
-                                            },
+                                            .fillMaxSize()
+                                            .background(BottomSheetDefaults.ScrimColor)
+                                            .clickable(interactionSource = null, indication = null) { isFabMenuOpen = false },
                                 )
                             }
+
+                            val openSettings = {
+                                isFabMenuOpen = false
+                                val tab = if (isOnHome) SettingsTab.BALANCE else SettingsTab.GUMROAD
+                                context.startActivity(SettingsActivity.intent(context, tab))
+                            }
+                            PagerToolbar(
+                                tabs =
+                                    listOf(SettingsTab.BALANCE.toolbarTab) +
+                                        if (isGumroadConnected) {
+                                            GumroadTab.entries.map { it.toolbarTab }
+                                        } else {
+                                            listOf(SettingsTab.GUMROAD.toolbarTab)
+                                        },
+                                position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+                                onSelect = { page ->
+                                    isFabMenuOpen = false
+                                    if (page != HOME_PAGE) viewModel.searchQuery = null
+                                    scope.launch { pagerState.animateScrollToPage(page) }
+                                },
+                                onHold = openSettings,
+                                floatingActionButton = {
+                                    MainFab(
+                                        actions =
+                                            listOf(
+                                                FabMenuAction(R.string.settings_title, R.drawable.rounded_settings_24, openSettings),
+                                                FabMenuAction(R.string.menu_search, R.drawable.rounded_search_24) { viewModel.searchQuery = "" },
+                                                if (viewModel.isSubscriptionsView) {
+                                                    FabMenuAction(R.string.menu_view_all, R.drawable.rounded_history_24) {
+                                                        viewModel.isSubscriptionsView = false
+                                                    }
+                                                } else {
+                                                    FabMenuAction(R.string.menu_view_subscriptions, R.drawable.rounded_repeat_24) {
+                                                        viewModel.isSubscriptionsView = true
+                                                    }
+                                                },
+                                                FabMenuAction(R.string.menu_summary, R.drawable.rounded_insights_24) { openTarget(SummarySheetTarget) },
+                                                FabMenuAction(R.string.transaction_new_withdrawal, R.drawable.rounded_remove_24) {
+                                                    openSheet(null, TransactionSheetMode.EDIT, TransactionType.WITHDRAWAL)
+                                                },
+                                                FabMenuAction(R.string.transaction_new_deposit, R.drawable.rounded_add_24) {
+                                                    openSheet(null, TransactionSheetMode.EDIT, TransactionType.DEPOSIT)
+                                                },
+                                            ),
+                                        isExpanded = isFabMenuOpen,
+                                        onExpandedChange = { isFabMenuOpen = it },
+                                        onOpenSettings = openSettings,
+                                        settingsFraction = {
+                                            (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                                        },
+                                        isSettings = !isOnHome,
+                                        sheetTransition = sheetTransition,
+                                    )
+                                },
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .windowInsetsPadding(WindowInsets.navigationBars)
+                                        .padding(bottom = PagerToolbarBottomMargin - PagerToolbarBottomInset)
+                                        .offset { IntOffset(0, fabOffsetY.toInt()) }
+                                        .graphicsLayer { alpha = entranceProgress.value.coerceIn(0f, 1f) },
+                            )
 
                             // Keyed by id so a second delete restarts the countdown.
                             val deleted = viewModel.recentlyDeleted
@@ -447,7 +459,7 @@ class MainActivity : AppCompatActivity() {
                                     Modifier
                                         .align(Alignment.BottomCenter)
                                         .windowInsetsPadding(WindowInsets.navigationBars)
-                                        .padding(bottom = NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight + 12.dp),
+                                        .padding(bottom = PagerToolbarBottomMargin + PagerToolbarHeight + 12.dp),
                             ) {
                                 // Keeps the chip filled in while it slides away after the undo state clears.
                                 var lastDeleted by remember { mutableStateOf(deleted) }
@@ -500,10 +512,6 @@ class MainActivity : AppCompatActivity() {
                                 viewModel.addTransaction(original.type, original.amountCents, original.note, original.categoryId, timestamp)
                                 HapticUtil.performCreatedHaptic(rootView)
                             },
-                            isSubscriptionsView = viewModel.isSubscriptionsView,
-                            onSubscriptionsViewChange = { viewModel.isSubscriptionsView = it },
-                            onOpenSettings = { context.startActivity(SettingsActivity.intent(context, SettingsTab.BALANCE)) },
-                            onOpenSearch = { viewModel.searchQuery = "" },
                             onDraftChange = viewModel::updateDraft,
                             onSave = { original, type, amountCents, note, categoryId, timestamp, repeat ->
                                 if (original != null) {

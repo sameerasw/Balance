@@ -23,10 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.sameerasw.balance.R
 import com.sameerasw.balance.gumroad.ui.GumroadSettings
-import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
-import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
 import com.sameerasw.balance.ui.components.PagerToolbar
 import com.sameerasw.balance.ui.components.PagerToolbarBottomInset
+import com.sameerasw.balance.ui.components.PagerToolbarBottomMargin
+import com.sameerasw.balance.ui.components.PagerToolbarButton
+import com.sameerasw.balance.ui.components.PagerToolbarHeight
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.ToolbarTab
 import com.sameerasw.balance.ui.components.rememberPullTitleHeaderState
@@ -66,14 +67,14 @@ fun BoxScope.SettingsScreen(
         tabs = SettingsTab.entries.map { it.toolbarTab },
         position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
         onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page) } },
-        buttonIconRes = R.drawable.rounded_info_24,
-        buttonLabelRes = R.string.settings_info,
-        onButtonClick = { showInfo = true },
+        floatingActionButton = {
+            PagerToolbarButton(iconRes = R.drawable.rounded_info_24, labelRes = R.string.settings_info, onClick = { showInfo = true })
+        },
         modifier =
             Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = NewTransactionButtonsBottomMargin - PagerToolbarBottomInset),
+                .padding(bottom = PagerToolbarBottomMargin - PagerToolbarBottomInset),
     )
 
     if (showInfo) {
@@ -100,6 +101,6 @@ fun SettingsPage(
         PullTitleHeader(title = title, state = headerState)
         content()
         // Clears the toolbar floating over the end of the page
-        Spacer(modifier = Modifier.height(NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight))
+        Spacer(modifier = Modifier.height(PagerToolbarBottomMargin + PagerToolbarHeight))
     }
 }

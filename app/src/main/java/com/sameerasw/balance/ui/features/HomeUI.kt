@@ -135,8 +135,8 @@ import com.sameerasw.balance.ui.components.CategoryIcon
 import com.sameerasw.balance.ui.components.DayFlow
 import com.sameerasw.balance.ui.components.MorphOverlay
 import com.sameerasw.balance.ui.components.MorphSource
-import com.sameerasw.balance.ui.components.NewTransactionButtonsBottomMargin
-import com.sameerasw.balance.ui.components.NewTransactionButtonsHeight
+import com.sameerasw.balance.ui.components.PagerToolbarBottomMargin
+import com.sameerasw.balance.ui.components.PagerToolbarHeight
 import com.sameerasw.balance.ui.components.PullTitleHeader
 import com.sameerasw.balance.ui.components.RollingText
 import com.sameerasw.balance.ui.components.SquiggleDivider
@@ -180,7 +180,6 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 
 @Composable
 fun ScreenColumn(
@@ -320,13 +319,13 @@ fun HomeScreen(
     val searchBarBottom =
         maxOf(
             keyboardHeight + SEARCH_BAR_GAP,
-            navigationBarHeight + NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight + SEARCH_BAR_GAP,
+            navigationBarHeight + PagerToolbarBottomMargin + PagerToolbarHeight + SEARCH_BAR_GAP,
         )
     val bottomInset =
         if (searchQuery != null) {
             searchBarBottom + SEARCH_BAR_HEIGHT + SEARCH_BAR_GAP
         } else {
-            navigationBarHeight + NewTransactionButtonsBottomMargin + NewTransactionButtonsHeight - HEADER_BOTTOM_OVERLAP
+            navigationBarHeight + PagerToolbarBottomMargin + PagerToolbarHeight - HEADER_BOTTOM_OVERLAP
         }
 
     // Laid out like a chat: oldest at the top, newest just above the balance header at the bottom.
